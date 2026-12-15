@@ -207,6 +207,19 @@ describe('progress', () => {
     expect(progress(scores, allocs, items, frames, 'score', 'b', 1).participants).toBe(2);
   });
 
+  it('counts scorers of every pass toward participants', () => {
+    const fourScored = [
+      s('a', 'i1', 'f1', 4),
+      s('b', 'i1', 'f1', 1),
+      s('c', 'i1', 'f1', 3),
+      s('d', 'i1', 'f1', 2),
+      s('b', 'i1', 'f1', 4, 2),
+    ];
+    const p = progress(fourScored, allocs, items, frames, 'rescore', 'b', 1);
+    expect(p.participants).toBe(4);
+    expect(p.scorers).toBe(1);
+  });
+
   it('ignores scores on trashed items and frames', () => {
     const withTrashed = [...scores, s('c', 'gone', 'f1', 3), s('c', 'i1', 'gf', 3), s('b', 'gone', 'f2', 2)];
     const p = progress(withTrashed, allocs, items, frames, 'reveal', 'b', 4);

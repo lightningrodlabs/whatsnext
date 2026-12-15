@@ -187,7 +187,7 @@ export function progress(
   return {
     stage,
     step: STAGES.indexOf(stage) + 1,
-    participants: Math.max(participants, scorers),
+    participants: Math.max(participants, new Set(live.map((r) => r.author)).size),
     items: itemHashes.length,
     frames: frameHashes.length,
     scorers,
