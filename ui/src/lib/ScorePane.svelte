@@ -2,7 +2,16 @@
   import type { ActionHashB64 } from '@holochain/client';
   import { getStore } from '../contexts';
   import { passForStage, visibleScores } from '../aggregate';
-  import { frameCountText, myFrameCounts, rescoreHint, scoreRows, type ScoreRow } from '../panes';
+  import {
+    frameCountText,
+    myFrameCounts,
+    reasonShown,
+    reasonState,
+    reasonTooLongText,
+    rescoreHint,
+    scoreRows,
+    type ScoreRow,
+  } from '../panes';
   import type { AllocationRec, Frame, Item, ScoreRec, Stage, Versioned } from '../types';
   import AllocatePane from './AllocatePane.svelte';
 
@@ -46,38 +55,46 @@
   const rows = $derived(frame ? scoreRows(scores, stage, me, frame.originalHash, itemHashes) : []);
   const itemTitle = (hash: ActionHashB64) => liveItems.find((i) => i.originalHash === hash)?.entry.title ?? '';
 
-  // What the person entered and has not yet seen come back from a sync. Keyed by pass, frame and item.
-  let drafts: Record<string, { value: number | null; reason: string }> = $state({});
+  // Unsaved input, kept in local state: a store sync never touches it.
+  // A reason draft is keyed by frame and item only, so it also survives a stage change.
+  // It ends when it is saved with a value, or when the person leaves the round.
+  let reasonDrafts: Record<string, string> = $state({});
+  // A picked value not yet saved (a save failed, or the reason is too long). Keyed by pass, frame and item.
+  let valueDrafts: Record<string, number> = $state({});
   let error: string | undefined = $state();
 
-  const key = (row: ScoreRow) => `${pass}|${picked}|${row.itemHash}`;
-  const shown = (row: ScoreRow) => drafts[key(row)] ?? { value: row.value, reason: row.reason };
+  const reasonKey = (row: ScoreRow) => `${picked}|${row.itemHash}`;
+  const valueKey = (row: ScoreRow) => `${pass}|${picked}|${row.itemHash}`;
+  const savedOf = (row: ScoreRow) => (row.value === null ? null : row);
+  const reasonOf = (row: ScoreRow) => reasonShown(savedOf(row), reasonDrafts[reasonKey(row)] ?? null);
+  const valueOf = (row: ScoreRow) => valueDrafts[valueKey(row)] ?? row.value;
 
   async function save(row: ScoreRow) {
-    const k = key(row);
-    const draft = drafts[k];
     const frameHash = picked;
-    if (!draft || draft.value === null || pass === null || !frameHash) return;
-    if (draft.value === row.value && draft.reason === row.reason) return;
-    const sent = { value: draft.value, reason: draft.reason };
+    const value = valueOf(row);
+    const reason = reasonOf(row);
+    if (value === null || pass === null || !frameHash) return;
+    if (value === row.value && reason === row.reason) return;
+    if (reasonState(reason).tooLong) return;
+    const rk = reasonKey(row);
+    const vk = valueKey(row);
     error = undefined;
     try {
-      await store.setScore(roundHash, row.itemHash, frameHash, sent.value, sent.reason, pass);
-      const now = drafts[k];
-      if (now && now.value === sent.value && now.reason === sent.reason) delete drafts[k];
+      await store.setScore(roundHash, row.itemHash, frameHash, value, reason, pass);
+      if (reasonDrafts[rk] === reason) delete reasonDrafts[rk];
+      if (valueDrafts[vk] === value) delete valueDrafts[vk];
     } catch (e) {
       error = String(e);
     }
   }
 
   function pickValue(row: ScoreRow, e: Event) {
-    const value = Number((e.target as HTMLInputElement).value);
-    drafts[key(row)] = { value, reason: shown(row).reason };
+    valueDrafts[valueKey(row)] = Number((e.target as HTMLInputElement).value);
     void save(row);
   }
 
   function editReason(row: ScoreRow, e: Event) {
-    drafts[key(row)] = { value: shown(row).value, reason: (e.target as HTMLTextAreaElement).value };
+    reasonDrafts[reasonKey(row)] = (e.target as HTMLTextAreaElement).value;
   }
 </script>
 
@@ -106,12 +123,14 @@
   <h3>{frame.entry.question}</h3>
   <ul class="rows">
     {#each rows as row (row.itemHash)}
-      {@const s = shown(row)}
+      {@const value = valueOf(row)}
+      {@const reason = reasonOf(row)}
+      {@const length = reasonState(reason)}
       <li>
         <span class="item">{itemTitle(row.itemHash)}</span>
         <sl-radio-group
           label="Score for {itemTitle(row.itemHash)}"
-          value={s.value === null ? '' : String(s.value)}
+          value={value === null ? '' : String(value)}
           onsl-change={(e: Event) => pickValue(row, e)}
         >
           {#each VALUES as v (v)}
@@ -122,11 +141,14 @@
           rows="1"
           resize="auto"
           placeholder="Reason"
-          value={s.reason}
+          value={reason}
           disabled={pass === null}
           onsl-input={(e: Event) => editReason(row, e)}
           onsl-blur={() => save(row)}
         ></sl-textarea>
+        {#if length.tooLong}
+          <span class="too-long">{reasonTooLongText(length.bytes)}</span>
+        {/if}
         {#if stage === 'rescore'}
           <span class="hint">{rescoreHint(row)}</span>
         {/if}
@@ -188,8 +210,13 @@
     overflow: hidden;
     clip: rect(0 0 0 0);
   }
-  .hint {
+  .hint,
+  .too-long {
     grid-column: 1 / -1;
+  }
+  .too-long {
+    font-size: 0.8rem;
+    color: var(--sl-color-danger-600);
   }
   .closed {
     color: var(--sl-color-warning-700);

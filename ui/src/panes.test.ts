@@ -10,6 +10,8 @@ import {
   itemReady,
   myAllocation,
   myFrameCounts,
+  reasonShown,
+  reasonState,
   rescoreHint,
   scoreRows,
 } from './panes';
@@ -181,5 +183,33 @@ describe('scoreRows', () => {
     expect(rescoreHint({ itemHash: 'i1', value: null, reason: '', pass1: null, pass1Mean: null })).toBe(
       'Your first score: none. Group mean: none',
     );
+  });
+});
+
+describe('reasonState', () => {
+  it('allows 2000 bytes', () => {
+    expect(reasonState('a'.repeat(2000))).toEqual({ bytes: 2000, tooLong: false });
+  });
+
+  it('refuses 2001 bytes', () => {
+    expect(reasonState('a'.repeat(2001))).toEqual({ bytes: 2001, tooLong: true });
+  });
+
+  it('counts UTF-8 bytes of a multi-byte character at the edge', () => {
+    expect(reasonState('a'.repeat(1998) + 'é')).toEqual({ bytes: 2000, tooLong: false });
+    expect(reasonState('a'.repeat(1999) + 'é')).toEqual({ bytes: 2001, tooLong: true });
+  });
+});
+
+describe('reasonShown', () => {
+  it('shows the draft when one exists', () => {
+    expect(reasonShown({ reason: 'saved' }, 'typed')).toBe('typed');
+    expect(reasonShown(null, 'typed')).toBe('typed');
+    expect(reasonShown({ reason: 'saved' }, '')).toBe('');
+  });
+
+  it('shows the saved reason without a draft', () => {
+    expect(reasonShown({ reason: 'saved' }, null)).toBe('saved');
+    expect(reasonShown(null, null)).toBe('');
   });
 });

@@ -55,10 +55,11 @@ function groupLine(stage: Stage, p: Progress): string {
   }
 }
 
-function personalLine(round: Round, p: Progress): string | null {
+function personalLine(round: Round, p: Progress, amSteward: boolean): string | null {
   switch (round.stage) {
     case 'collect':
-      return round.members_add_items || round.members_add_frames ? 'Add items and frames' : null;
+      // A steward can add in every case. A member only with a round switch on.
+      return amSteward || round.members_add_items || round.members_add_frames ? 'Add items and frames' : null;
     case 'score':
       return p.mine.total === 0 ? 'Pick a frame to start' : `You scored ${p.mine.scored} of ${p.mine.total}`;
     case 'reveal':
@@ -81,7 +82,7 @@ export function processView(round: Round, p: Progress, amSteward: boolean): Proc
   return {
     label: `Step ${index + 1} of ${STAGES.length}: ${STAGE_NAMES[stage]}`,
     groupLine: group,
-    personalLine: personalLine(round, p),
+    personalLine: personalLine(round, p, amSteward),
     bar: scoring ? (p.participants > 0 ? p.scorers / p.participants : 0) : null,
     frameBars: scoring
       ? Object.entries(p.perFrame).map(([frameHash, f]) => ({

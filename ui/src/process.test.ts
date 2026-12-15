@@ -61,9 +61,15 @@ describe('processView', () => {
     expect(v.nextQuestion).toBe('7 items, 3 frames. Start scoring?');
   });
 
-  it('has no personal line in collect with both round switches off', () => {
-    expect(processView(round('collect', false, false), progress('collect'), true).personalLine).toBeNull();
-    expect(processView(round('collect', false, true), progress('collect'), true).personalLine).toBe(
+  it('gives a member no personal line in collect with both round switches off', () => {
+    expect(processView(round('collect', false, false), progress('collect'), false).personalLine).toBeNull();
+    expect(processView(round('collect', false, true), progress('collect'), false).personalLine).toBe(
+      'Add items and frames',
+    );
+  });
+
+  it('prompts a steward in collect with both round switches off', () => {
+    expect(processView(round('collect', false, false), progress('collect'), true).personalLine).toBe(
       'Add items and frames',
     );
   });

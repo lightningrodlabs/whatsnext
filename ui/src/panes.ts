@@ -136,3 +136,20 @@ export function rescoreHint(row: ScoreRow): string {
   const mean = row.pass1Mean === null ? 'none' : row.pass1Mean.toFixed(1);
   return `Your first score: ${row.pass1 ?? 'none'}. Group mean: ${mean}`;
 }
+
+/** The DNA rejects a reason over this many UTF-8 bytes. */
+export const MAX_REASON_BYTES = 2000;
+
+export function reasonState(reason: string): { bytes: number; tooLong: boolean } {
+  const bytes = new TextEncoder().encode(reason).length;
+  return { bytes, tooLong: bytes > MAX_REASON_BYTES };
+}
+
+export function reasonTooLongText(bytes: number): string {
+  return `Reason is too long (${bytes} of ${MAX_REASON_BYTES} bytes)`;
+}
+
+/** The reason field shows the person's unsaved draft when one exists, else the saved reason. */
+export function reasonShown(saved: { reason: string } | null, draft: string | null): string {
+  return draft ?? saved?.reason ?? '';
+}
