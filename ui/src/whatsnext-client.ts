@@ -73,10 +73,6 @@ export class WhatsnextClient {
     });
   }
 
-  ping(): Promise<string> {
-    return this.call('ping', null);
-  }
-
   createRound(round: Round): Promise<HcRecord> {
     return this.call('create_round', round);
   }

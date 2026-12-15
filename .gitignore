@@ -8,3 +8,4 @@ dist.zip
 .DS_Store
 .hc*
 .kitsune2_bootstrap_srv
+.superpowers/
