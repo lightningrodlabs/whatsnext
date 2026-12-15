@@ -3,14 +3,16 @@
   import type { ActionHashB64 } from '@holochain/client';
   import { getStore } from '../contexts';
   import { processView } from '../process';
+  import { canEditRound, ROUND_REMOVED_TEXT } from '../round-edit';
   import { roundProgress } from '../round-summary';
   import type { Stage } from '../types';
   import ProcessBar from './ProcessBar.svelte';
   import CollectPane from './CollectPane.svelte';
   import ScorePane from './ScorePane.svelte';
   import ResultsPane from './ResultsPane.svelte';
+  import RoundEdit from './RoundEdit.svelte';
 
-  let { roundHash }: { roundHash: ActionHashB64 } = $props();
+  let { roundHash, onremoved }: { roundHash: ActionHashB64; onremoved: () => void } = $props();
 
   const store = getStore();
 
@@ -34,6 +36,7 @@
   const liveFrames = $derived(data.frames.filter((f) => !f.entry.trashed));
 
   let error: string | undefined = $state();
+  let editing = $state(false);
 
   async function onstage(stage: Stage) {
     if (!round) return;
@@ -46,8 +49,15 @@
   }
 </script>
 
-{#if round && view}
-  <h2>{round.entry.title}</h2>
+{#if round?.entry.trashed}
+  <p class="description">{ROUND_REMOVED_TEXT}</p>
+{:else if round && view}
+  <header>
+    <h2>{round.entry.title}</h2>
+    {#if canEditRound(store.amSteward)}
+      <sl-button size="small" onclick={() => (editing = true)}>Edit round</sl-button>
+    {/if}
+  </header>
   {#if round.entry.description}<p class="description">{round.entry.description}</p>{/if}
 
   <ProcessBar {view} stage={round.entry.stage} frames={liveFrames} {onstage} />
@@ -84,11 +94,20 @@
       />
     </sl-tab-panel>
   </sl-tab-group>
+  {#if canEditRound(store.amSteward)}
+    <RoundEdit {round} bind:open={editing} {onremoved} />
+  {/if}
 {:else}
   <p>Loading the round…</p>
 {/if}
 
 <style>
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
   .description {
     color: var(--sl-color-neutral-700);
   }

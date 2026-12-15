@@ -1,9 +1,9 @@
 <script lang="ts">
   import type { ActionHashB64 } from '@holochain/client';
   import { getStore } from '../contexts';
-  import { grid, rank, visibleScores } from '../aggregate';
+  import { grid, rank } from '../aggregate';
   import { framesByGroup } from '../panes';
-  import { cellRows, myScoreCount, myScoreText, resultsVisible, shownScores, weightsFor, type WeightSource } from '../results';
+  import { cellDetailRows, myScoreCount, myScoreText, resultsVisible, shownScores, weightsFor, type WeightSource } from '../results';
   import type { AllocationRec, Frame, Item, ScoreRec, Stage, Versioned, Weights } from '../types';
   import ResultsGrid from './ResultsGrid.svelte';
   import CellDetail from './CellDetail.svelte';
@@ -54,18 +54,10 @@
     whatIf = { ...whatIf, [frameHash]: value };
   }
 
-  let opened: { itemHash: ActionHashB64; frameHash: ActionHashB64 } | null = $state(null);
+  let opened = $state<{ itemHash: ActionHashB64; frameHash: ActionHashB64 } | null>(null);
   const openItem = $derived(opened && liveItems.find((i) => i.originalHash === opened!.itemHash));
   const openFrame = $derived(opened && liveFrames.find((f) => f.originalHash === opened!.frameHash));
-  const openRows = $derived(
-    opened
-      ? cellRows(
-          visibleScores(scores, stage, me).filter(
-            (r) => r.itemHash === opened!.itemHash && r.frameHash === opened!.frameHash,
-          ),
-        )
-      : [],
-  );
+  const openRows = $derived(opened ? cellDetailRows(scores, stage, me, opened.itemHash, opened.frameHash) : []);
 </script>
 
 {#if resultsVisible(stage)}

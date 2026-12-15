@@ -3,6 +3,7 @@
   import type { CellRow } from '../results';
   import type { Frame, Item, Versioned } from '../types';
   import AgentAvatar from './AgentAvatar.svelte';
+  import AgentName from './AgentName.svelte';
 
   let {
     item,
@@ -33,7 +34,10 @@
       <ul>
         {#each rows as row (row.author)}
           <li>
-            <AgentAvatar agent={decodeHashFromBase64(row.author)} />
+            <span class="person">
+              <AgentAvatar agent={decodeHashFromBase64(row.author)} />
+              <AgentName agent={row.author} />
+            </span>
             <span class="value">{row.value}</span>
             {#if row.change}<span class="change">{row.change}</span>{/if}
             <span class="reason">{row.reason}</span>
@@ -58,9 +62,15 @@
     display: grid;
     grid-template-columns: auto 1.5rem auto 1fr;
     gap: 0.5rem;
-    align-items: baseline;
+    align-items: center;
     padding: 0.4rem 0;
     border-bottom: 1px solid var(--sl-color-neutral-200);
+  }
+  .person {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.9rem;
   }
   .value {
     font-weight: 600;

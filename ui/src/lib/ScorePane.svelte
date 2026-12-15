@@ -12,6 +12,7 @@
     scoreRows,
     type ScoreRow,
   } from '../panes';
+  import { serialByKey } from '../serial';
   import type { AllocationRec, Frame, Item, ScoreRec, Stage, Versioned } from '../types';
   import AllocatePane from './AllocatePane.svelte';
 
@@ -63,24 +64,40 @@
   let valueDrafts: Record<string, number> = $state({});
   let error: string | undefined = $state();
 
-  const reasonKey = (row: ScoreRow) => `${picked}|${row.itemHash}`;
-  const valueKey = (row: ScoreRow) => `${pass}|${picked}|${row.itemHash}`;
+  const reasonKeyOf = (frameHash: ActionHashB64 | undefined, itemHash: ActionHashB64) => `${frameHash}|${itemHash}`;
+  const valueKeyOf = (forPass: 1 | 2 | null, frameHash: ActionHashB64 | undefined, itemHash: ActionHashB64) =>
+    `${forPass}|${frameHash}|${itemHash}`;
+  const reasonKey = (row: ScoreRow) => reasonKeyOf(picked, row.itemHash);
+  const valueKey = (row: ScoreRow) => valueKeyOf(pass, picked, row.itemHash);
   const savedOf = (row: ScoreRow) => (row.value === null ? null : row);
   const reasonOf = (row: ScoreRow) => reasonShown(savedOf(row), reasonDrafts[reasonKey(row)] ?? null);
   const valueOf = (row: ScoreRow) => valueDrafts[valueKey(row)] ?? row.value;
 
-  async function save(row: ScoreRow) {
+  // One write per row at a time. A blur save and a value click on the same row come
+  // together when the reason field has focus. The second one waits for the first.
+  const inRow = serialByKey();
+
+  function save(row: ScoreRow) {
     const frameHash = picked;
-    const value = valueOf(row);
-    const reason = reasonOf(row);
-    if (value === null || pass === null || !frameHash) return;
+    const forPass = pass;
+    if (forPass === null || !frameHash) return;
+    void inRow(reasonKeyOf(frameHash, row.itemHash), () => saveRow(frameHash, row.itemHash, forPass));
+  }
+
+  async function saveRow(frameHash: ActionHashB64, itemHash: ActionHashB64, forPass: 1 | 2) {
+    // Read at the row's turn: a save that ran before this one changed what is saved.
+    if (passForStage(stage) !== forPass) return;
+    const row = scoreRows(scores, stage, me, frameHash, [itemHash])[0];
+    const rk = reasonKeyOf(frameHash, itemHash);
+    const vk = valueKeyOf(forPass, frameHash, itemHash);
+    const value = valueDrafts[vk] ?? row.value;
+    const reason = reasonShown(savedOf(row), reasonDrafts[rk] ?? null);
+    if (value === null) return;
     if (value === row.value && reason === row.reason) return;
     if (reasonState(reason).tooLong) return;
-    const rk = reasonKey(row);
-    const vk = valueKey(row);
     error = undefined;
     try {
-      await store.setScore(roundHash, row.itemHash, frameHash, value, reason, pass);
+      await store.setScore(roundHash, itemHash, frameHash, value, reason, forPass);
       if (reasonDrafts[rk] === reason) delete reasonDrafts[rk];
       if (valueDrafts[vk] === value) delete valueDrafts[vk];
     } catch (e) {
@@ -90,7 +107,7 @@
 
   function pickValue(row: ScoreRow, e: Event) {
     valueDrafts[valueKey(row)] = Number((e.target as HTMLInputElement).value);
-    void save(row);
+    save(row);
   }
 
   function editReason(row: ScoreRow, e: Event) {

@@ -7,16 +7,43 @@
     stage,
     frames,
     onstage,
-  }: { view: ProcessView; stage: Stage; frames: Versioned<Frame>[]; onstage: (stage: Stage) => void } = $props();
+  }: {
+    view: ProcessView;
+    stage: Stage;
+    frames: Versioned<Frame>[];
+    onstage: (stage: Stage) => Promise<void> | void;
+  } = $props();
 
-  let asking = $state(false);
+  // The target stage and the question, as they were when the dialog opened. Another steward
+  // can move the round while the dialog is open. "Yes" then still means the stage that was asked.
+  let asking: Stage | null = $state(null);
+  // Kept apart from `asking`, so the text stays on screen while the dialog closes.
+  let question = $state('');
+  let busy = $state(false);
 
   const current = $derived(STAGES.indexOf(stage));
   const frameName = (hash: string) => frames.find((f) => f.originalHash === hash)?.entry.name ?? '';
 
+  async function move(target: Stage) {
+    if (busy) return;
+    busy = true;
+    try {
+      await onstage(target);
+    } finally {
+      busy = false;
+    }
+  }
+
+  function ask() {
+    if (!view.next || view.nextQuestion === null) return;
+    question = view.nextQuestion;
+    asking = view.next;
+  }
+
   function confirmNext() {
-    asking = false;
-    if (view.next) onstage(view.next);
+    const target = asking;
+    asking = null;
+    if (target) void move(target);
   }
 </script>
 
@@ -35,10 +62,10 @@
       <span class="actions">
         {#if view.back}
           {@const back = view.back}
-          <sl-button size="small" onclick={() => onstage(back)}>Back</sl-button>
+          <sl-button size="small" disabled={busy} onclick={() => move(back)}>Back</sl-button>
         {/if}
         {#if view.next}
-          <sl-button size="small" variant="primary" onclick={() => (asking = true)}>Next</sl-button>
+          <sl-button size="small" variant="primary" disabled={busy} onclick={ask}>Next</sl-button>
         {/if}
       </span>
     {/if}
@@ -70,14 +97,14 @@
 
 <sl-dialog
   label="Move to the next step?"
-  open={asking}
+  open={asking !== null}
   onsl-after-hide={(e: Event) => {
-    if (e.target === e.currentTarget) asking = false;
+    if (e.target === e.currentTarget) asking = null;
   }}
 >
-  {view.nextQuestion}
+  {question}
   <div slot="footer" class="dialog-actions">
-    <sl-button onclick={() => (asking = false)}>Cancel</sl-button>
+    <sl-button onclick={() => (asking = null)}>Cancel</sl-button>
     <sl-button variant="primary" onclick={confirmNext}>Yes</sl-button>
   </div>
 </sl-dialog>

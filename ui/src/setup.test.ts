@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyTemplate, canCreate, forCreate } from './setup';
+import { applyTemplate, canCreate, forCreate, titleReady } from './setup';
 import { templates } from './templates';
 
 const frame = { group: 'Users', name: 'Families', question: 'How much?' };
@@ -57,5 +57,13 @@ describe('forCreate', () => {
       items: [{ title: 'Offline invites', description: 'd' }],
       frames: [{ group: 'Users', name: 'Families', question: 'How much?' }],
     });
+  });
+});
+
+describe('titleReady', () => {
+  it('needs a character that is not a space', () => {
+    expect(titleReady('Q1')).toBe(true);
+    expect(titleReady('')).toBe(false);
+    expect(titleReady('   ')).toBe(false);
   });
 });

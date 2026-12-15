@@ -102,7 +102,7 @@
     {:else}
       <sl-button size="small" onclick={showList}>Back to rounds</sl-button>
       {#key view.roundHash}
-        <RoundView roundHash={view.roundHash} />
+        <RoundView roundHash={view.roundHash} onremoved={showList} />
       {/key}
     {/if}
   </main>

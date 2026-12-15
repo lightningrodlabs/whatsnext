@@ -2,9 +2,14 @@ import type { Template, TemplateFrame } from './templates';
 
 const filled = (s: string) => s.trim() !== '';
 
+/** A round title needs a character that is not a space. The DNA has the same rule. */
+export function titleReady(title: string): boolean {
+  return filled(title);
+}
+
 /** A round needs a title and at least one frame with a name and a question. */
 export function canCreate(title: string, frames: TemplateFrame[]): boolean {
-  return filled(title) && frames.some((f) => filled(f.name) && filled(f.question));
+  return titleReady(title) && frames.some((f) => filled(f.name) && filled(f.question));
 }
 
 export interface DraftItem {

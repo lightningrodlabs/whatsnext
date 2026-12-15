@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cellStats, groupWeights } from './aggregate';
 import {
+  cellDetailRows,
   cellLabel,
   cellMarker,
   cellRows,
@@ -114,6 +115,60 @@ describe('cellRows', () => {
 
   it('shows the change even when the value stayed the same', () => {
     expect(cellRows([s('a', 'i', 'f', 3, 1), s('a', 'i', 'f', 3, 2)])[0].change).toBe('3 → 3');
+  });
+
+  it('shows the pass-1 reason when the pass-2 reason is empty', () => {
+    const rows = cellRows([s('a', 'i', 'f', 1, 1, 'too slow'), s('a', 'i', 'f', 4, 2, '')]);
+    expect(rows).toEqual([{ author: 'a', value: 4, reason: 'too slow', change: '1 → 4' }]);
+  });
+
+  it('treats a pass-2 reason of only spaces as empty', () => {
+    expect(cellRows([s('a', 'i', 'f', 1, 1, 'too slow'), s('a', 'i', 'f', 4, 2, '  ')])[0].reason).toBe('too slow');
+  });
+});
+
+describe('cellDetailRows', () => {
+  const scores = [
+    s('me', 'i', 'f', 2, 1, 'my first'),
+    s('me', 'i', 'f', 5, 2, 'my second'),
+    s('bob', 'i', 'f', 4, 1, 'bob first'),
+    s('bob', 'i', 'f', 1, 2, 'bob second'),
+    s('bob', 'j', 'f', 3, 1, 'another item'),
+    s('bob', 'i', 'g', 3, 1, 'another frame'),
+  ];
+
+  it('in rescore shows my pass 2 and leaves out the pass 2 of other people', () => {
+    expect(cellDetailRows(scores, 'rescore', 'me', 'i', 'f')).toEqual([
+      { author: 'me', value: 5, reason: 'my second', change: '2 → 5' },
+      { author: 'bob', value: 4, reason: 'bob first', change: null },
+    ]);
+  });
+
+  it('in reveal is the same as in rescore', () => {
+    expect(cellDetailRows(scores, 'reveal', 'me', 'i', 'f')).toEqual(cellDetailRows(scores, 'rescore', 'me', 'i', 'f'));
+  });
+
+  it('in score has no row of another person', () => {
+    expect(cellDetailRows(scores, 'score', 'me', 'i', 'f')).toEqual([
+      { author: 'me', value: 2, reason: 'my first', change: null },
+    ]);
+    expect(cellDetailRows(scores, 'score', 'carol', 'i', 'f')).toEqual([]);
+  });
+
+  it('in collect is empty', () => {
+    expect(cellDetailRows(scores, 'collect', 'me', 'i', 'f')).toEqual([]);
+  });
+
+  it('in final shows both passes of every person', () => {
+    expect(cellDetailRows(scores, 'final', 'me', 'i', 'f')).toEqual([
+      { author: 'me', value: 5, reason: 'my second', change: '2 → 5' },
+      { author: 'bob', value: 1, reason: 'bob second', change: '4 → 1' },
+    ]);
+  });
+
+  it('takes only the scores of the open cell', () => {
+    expect(cellDetailRows(scores, 'final', 'me', 'j', 'f').map((r) => r.reason)).toEqual(['another item']);
+    expect(cellDetailRows(scores, 'final', 'me', 'i', 'g').map((r) => r.reason)).toEqual(['another frame']);
   });
 });
 

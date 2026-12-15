@@ -31,7 +31,7 @@ export function myScoreText(n: number): string {
   return `You have ${n} ${n === 1 ? 'score' : 'scores'} so far.`;
 }
 
-const oneDecimal =(v: number) => v.toFixed(1);
+const oneDecimal = (v: number) => v.toFixed(1);
 
 export function cellText(stats: CellStats): string {
   return stats.n === 0 || stats.mean === null ? '–' : oneDecimal(stats.mean);
@@ -67,11 +67,14 @@ export interface CellRow {
   change: string | null;
 }
 
-/** One row per person of a cell, highest value first. Takes the visible scores of that cell, both passes. */
+/**
+ * One row per person of a cell, highest value first. Takes the visible scores of that cell, both passes.
+ * A pass-2 score with an empty reason shows the person's pass-1 reason.
+ */
 export function cellRows(scoresOfCell: ScoreRec[]): CellRow[] {
-  const pass1 = new Map<AgentPubKeyB64, number>();
-  const pass2 = new Map<AgentPubKeyB64, number>();
-  for (const r of scoresOfCell) (r.pass === 1 ? pass1 : pass2).set(r.author, r.value);
+  const pass1 = new Map<AgentPubKeyB64, ScoreRec>();
+  const pass2 = new Map<AgentPubKeyB64, ScoreRec>();
+  for (const r of scoresOfCell) (r.pass === 1 ? pass1 : pass2).set(r.author, r);
   return effectiveScores(scoresOfCell)
     .map((r) => {
       const before = pass1.get(r.author);
@@ -79,11 +82,27 @@ export function cellRows(scoresOfCell: ScoreRec[]): CellRow[] {
       return {
         author: r.author,
         value: r.value,
-        reason: r.reason,
-        change: before !== undefined && after !== undefined ? `${before} → ${after}` : null,
+        reason: r.reason.trim() === '' && before ? before.reason : r.reason,
+        change: before && after ? `${before.value} → ${after.value}` : null,
       };
     })
     .sort((a, b) => b.value - a.value);
+}
+
+/**
+ * The rows of the cell dialog: `cellRows` over the scores of one cell that the person may see
+ * in this stage. In 'rescore', no pass-2 score of another person is in the result.
+ */
+export function cellDetailRows(
+  scores: ScoreRec[],
+  stage: Stage,
+  me: AgentPubKeyB64,
+  itemHash: ActionHashB64,
+  frameHash: ActionHashB64,
+): CellRow[] {
+  return cellRows(
+    visibleScores(scores, stage, me).filter((r) => r.itemHash === itemHash && r.frameHash === frameHash),
+  );
 }
 
 export type WeightSource = 'group' | 'mine' | 'whatif';
