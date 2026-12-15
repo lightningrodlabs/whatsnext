@@ -5,6 +5,13 @@ export const ZOME_NAME = 'whatsnext';
 
 export type Stage = 'collect' | 'score' | 'reveal' | 'rescore' | 'final';
 export const STAGES: Stage[] = ['collect', 'score', 'reveal', 'rescore', 'final'];
+export const STAGE_NAMES: Record<Stage, string> = {
+  collect: 'Collect',
+  score: 'Score',
+  reveal: 'Reveal',
+  rescore: 'Re-score',
+  final: 'Final',
+};
 
 export interface Round {
   title: string;
