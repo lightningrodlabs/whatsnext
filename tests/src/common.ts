@@ -43,3 +43,12 @@ export async function untilSignal(
     await new Promise((r) => setTimeout(r, 100));
   }
 }
+
+export const sampleRound = (partial: Record<string, unknown> = {}) => ({
+  title: 'Q1 features',
+  description: '',
+  stage: 'collect',
+  members_add_items: true,
+  members_add_frames: false,
+  ...partial,
+});
