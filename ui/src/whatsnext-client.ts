@@ -5,6 +5,7 @@ import {
   type AppClient,
   type Record as HcRecord,
 } from '@holochain/client';
+import { toPlain } from './plain';
 import { ROLE_NAME, ZOME_NAME, type Frame, type Item, type Round } from './types';
 
 export type WhatsnextSignal = { type: 'RoundsChanged' } | { type: 'RoundChanged'; round: ActionHash };
@@ -56,7 +57,9 @@ export class WhatsnextClient {
       role_name: this.roleName,
       zome_name: ZOME_NAME,
       fn_name,
-      payload,
+      // Stripped of reactive proxies here, once, so no caller can pass store or
+      // component state that the Moss iframe bridge cannot clone.
+      payload: toPlain(payload),
     }) as Promise<T>;
   }
 

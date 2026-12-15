@@ -147,6 +147,28 @@ describe('WhatsnextStore', () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
+  it('a failed sync after a stored write is logged; the write resolves and the peers are notified', async () => {
+    const fake = fakeClient();
+    fake.client.getScores.mockRejectedValue(new Error('conductor busy'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const store = new WhatsnextStore(fake.asClient, false, peers);
+    await expect(store.setScore(b64(ROUND), b64(ITEM), b64(FRAME), 4, '', 1)).resolves.toBeUndefined();
+    expect(fake.client.createScore).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(fake.client.notifyPeers).toHaveBeenCalledWith([hash(BOB)], {
+      type: 'RoundChanged',
+      round: hash(ROUND),
+    });
+  });
+
+  it('a failed create_score rejects the write and notifies nobody', async () => {
+    const fake = fakeClient();
+    fake.client.createScore.mockRejectedValue(new Error('invalid'));
+    const store = new WhatsnextStore(fake.asClient, false, peers);
+    await expect(store.setScore(b64(ROUND), b64(ITEM), b64(FRAME), 9, '', 1)).rejects.toThrow('invalid');
+    expect(fake.client.notifyPeers).not.toHaveBeenCalled();
+  });
+
   it('does not call notify_peers when there is no other peer', async () => {
     const fake = fakeClient();
     const store = new WhatsnextStore(fake.asClient, false, async () => [hash(ALICE)]);

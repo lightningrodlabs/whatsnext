@@ -33,8 +33,6 @@ interface Fetched {
  * All state the screens read, and every write.
  *
  * The state is `$state.raw`: a sync replaces a value, it does not change it in place.
- * So no zome payload built from the state contains a reactive proxy,
- * which the Moss iframe bridge cannot clone.
  */
 export class WhatsnextStore {
   readonly myPubKeyB64: AgentPubKeyB64;
@@ -134,14 +132,14 @@ export class WhatsnextStore {
     const round_hash = record.signed_action.hashed.hash;
     for (const item of items) await this.client.createItem({ round_hash, ...item, trashed: false });
     for (const frame of frames) await this.client.createFrame({ round_hash, ...frame, trashed: false });
-    await this.syncRounds();
+    await this.syncAfterWrite(this.syncRounds());
     await this.notify({ type: 'RoundsChanged' });
     return encodeHashToBase64(round_hash);
   }
 
   async updateRound(v: Versioned<Round>, changes: Partial<Round>): Promise<void> {
     await this.client.updateRound(updateInput(v, changes));
-    await this.syncRounds();
+    await this.syncAfterWrite(this.syncRounds());
     await this.notifyRound(v.originalHash);
   }
 
@@ -200,8 +198,20 @@ export class WhatsnextStore {
 
   /** After a write inside a round: fetch the round again, then tell the peers. */
   private async wrote(roundHash: ActionHashB64): Promise<void> {
-    await this.syncRound(roundHash);
+    await this.syncAfterWrite(this.syncRound(roundHash));
     await this.notifyRound(roundHash);
+  }
+
+  /**
+   * Never throws. The write is already stored when this runs, so a failed sync must not
+   * report a failed write. The next signal or timer tick fetches the data.
+   */
+  private async syncAfterWrite(sync: Promise<void>): Promise<void> {
+    try {
+      await sync;
+    } catch (e) {
+      console.warn('whatsnext: could not refetch after a write', e);
+    }
   }
 
   private notifyRound(roundHash: ActionHashB64): Promise<void> {
