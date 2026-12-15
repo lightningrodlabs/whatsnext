@@ -92,3 +92,12 @@ test('empty title is rejected', async () => {
     );
   });
 });
+
+test('a title of only spaces is rejected', async () => {
+  await runScenario(async scenario => {
+    const [alice] = await scenario.addPlayersWithApps([appSource]);
+    await expect(call(alice, 'create_round', sampleRound({ title: '   ' }))).rejects.toThrow(
+      /Round title must not be empty/,
+    );
+  });
+});

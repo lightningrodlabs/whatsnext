@@ -11,12 +11,12 @@ pub struct Frame {
 }
 
 pub fn validate_create_frame(frame: Frame) -> ExternResult<ValidateCallbackResult> {
-    if frame.name.is_empty() {
+    if frame.name.trim().is_empty() {
         return Ok(ValidateCallbackResult::Invalid(
             "Frame name must not be empty".to_string(),
         ));
     }
-    if frame.question.is_empty() {
+    if frame.question.trim().is_empty() {
         return Ok(ValidateCallbackResult::Invalid(
             "Frame question must not be empty".to_string(),
         ));

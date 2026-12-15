@@ -21,7 +21,7 @@ pub struct Round {
 }
 
 pub fn validate_create_round(round: Round) -> ExternResult<ValidateCallbackResult> {
-    if round.title.is_empty() {
+    if round.title.trim().is_empty() {
         return Ok(ValidateCallbackResult::Invalid(
             "Round title must not be empty".to_string(),
         ));

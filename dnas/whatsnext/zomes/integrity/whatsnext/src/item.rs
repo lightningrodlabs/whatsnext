@@ -10,7 +10,7 @@ pub struct Item {
 }
 
 pub fn validate_create_item(item: Item) -> ExternResult<ValidateCallbackResult> {
-    if item.title.is_empty() {
+    if item.title.trim().is_empty() {
         return Ok(ValidateCallbackResult::Invalid(
             "Item title must not be empty".to_string(),
         ));
