@@ -1,12 +1,23 @@
 <script lang="ts">
   import { onDestroy, onMount, setContext, untrack } from 'svelte';
-  import { AppWebsocket, type ActionHashB64, type AgentPubKey, type AppClient } from '@holochain/client';
+  import {
+    AppWebsocket,
+    decodeHashFromBase64,
+    encodeHashToBase64,
+    type ActionHashB64,
+    type AgentPubKey,
+    type AppClient,
+    type DnaHash,
+  } from '@holochain/client';
   import { WeaveClient, initializeHotReload, isWeaveContext } from '@theweave/api';
   import { clientContext, storeContext, weaveContext } from './contexts';
   import { connectClient } from './connect';
-  import { appletServices } from './we';
-  import { isSteward } from './steward';
-  import { WhatsnextClient } from './whatsnext-client';
+  import { appletServices, dnaHashOf } from './we';
+  import { applyHints } from './theme';
+  import { isSteward, membersOf, type Members } from './steward';
+  import type { Statuses } from './presence';
+  import { WhatsnextClient, type WhatsnextSignal } from './whatsnext-client';
+  import { openWindowChannel } from './windows';
   import { WhatsnextStore } from './stores/whatsnext.svelte';
   import RoundList from './lib/RoundList.svelte';
   import RoundSetup from './lib/RoundSetup.svelte';
@@ -20,6 +31,10 @@
   let error: string | undefined = $state();
   let view = $state<View>({ view: 'list' });
   let weaveClient: WeaveClient | undefined;
+  let dnaHash: DnaHash | undefined = $state();
+  /** True when Moss opened one prioritization as an asset. There is no list to go back to. */
+  let assetView = $state(false);
+  let inMoss = $state(false);
 
   setContext(clientContext, { get client() { return client; } });
   setContext(storeContext, { get store() { return store; } });
@@ -32,6 +47,13 @@
       return weaveClient?.renderInfo.type === 'applet-view'
         ? weaveClient.renderInfo.profilesClient
         : undefined;
+    },
+    // Outside Moss there is no pocket, so the button does not show.
+    get addToPocket() {
+      const weave = weaveClient;
+      const dna = dnaHash;
+      if (!inMoss || !weave || !dna) return undefined;
+      return (roundHash: string) => void weave.assets.assetToPocket({ hrl: [dna, decodeHashFromBase64(roundHash)] });
     },
   });
 
@@ -53,20 +75,43 @@
         connectWebsocket: () => AppWebsocket.connect({ defaultTimeout: 240000 }),
       });
 
+      // For pocket links. A failure here must not stop the tool.
+      dnaHash = await dnaHashOf(client).catch(() => undefined);
+
       // Outside Moss everyone is a steward and the group size is the scorers seen.
       let amSteward = true;
+      let members: Members = membersOf(null);
+      let statuses: Statuses | undefined;
       let getPeers: () => Promise<AgentPubKey[]> = async () => [];
       const weave = weaveClient;
       if (weave) {
+        // The tool follows the Moss theme, and each change of it.
+        applyHints(document.documentElement, weave.getUiHints());
+        weave.onUiHintsChange((hints) => applyHints(document.documentElement, hints));
+        inMoss = true;
+        // Moss opens a prioritization from the pocket or from search as an asset view.
+        if (weave.renderInfo.type === 'applet-view' && weave.renderInfo.view.type === 'asset') {
+          view = { view: 'round', roundHash: encodeHashToBase64(weave.renderInfo.view.wal.hrl[1]) };
+          assetView = true;
+        }
         try {
-          amSteward = isSteward(await weave.myAccountabilitiesPerGroup());
+          const roles = await weave.myAccountabilitiesPerGroup();
+          amSteward = isSteward(roles);
+          members = membersOf(roles);
         } catch (e) {
           console.warn('whatsnext: could not read the Moss roles', e);
           amSteward = false;
+          members = 'some';
         }
         getPeers = () => weave.appletParticipants();
+        // Moss reports who is online. Change signals go to those people only.
+        weave.onPeerStatusUpdate((update) => (statuses = update));
       }
-      store = new WhatsnextStore(new WhatsnextClient(client), amSteward, getPeers);
+      // The windows of one person on one tool instance share a channel.
+      const windows = dnaHash
+        ? openWindowChannel<WhatsnextSignal>(`whatsnext:${encodeHashToBase64(dnaHash)}:${encodeHashToBase64(client.myPubKey)}`)
+        : undefined;
+      store = new WhatsnextStore(new WhatsnextClient(client), amSteward, getPeers, () => statuses, members, windows);
     } catch (e) {
       error = String(e);
     }
@@ -100,7 +145,9 @@
     {:else if view.view === 'setup'}
       <RoundSetup oncreated={open} oncancel={showList} />
     {:else}
-      <sl-button size="small" onclick={showList}>Back to rounds</sl-button>
+      {#if !assetView}
+        <sl-button size="small" onclick={showList}>Back to the list</sl-button>
+      {/if}
       {#key view.roundHash}
         <RoundView roundHash={view.roundHash} onremoved={showList} />
       {/key}

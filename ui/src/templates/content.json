@@ -3,6 +3,9 @@
   "name": "Content pieces",
   "description": "Score each content piece by how much it matters to each audience, by its effort, and by how much it gains from being done soon.",
   "itemTerm": "piece",
+  "title": "[Team or quarter] content pieces",
+  "titleExample": "Q1 blog posts",
+  "itemExample": "How we chose our roadmap",
   "frames": [
     { "group": "Audience", "name": "New users", "question": "How much does this matter for new users?" },
     { "group": "Audience", "name": "Current users", "question": "How much does this matter for current users?" },

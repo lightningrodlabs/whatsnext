@@ -3,6 +3,9 @@
   "name": "Features by burning pain",
   "description": "Score each feature by how much it eases each pain that users feel, and by its cost.",
   "itemTerm": "feature",
+  "title": "[Project] features by burning pain",
+  "titleExample": "Project X features by burning pain",
+  "itemExample": "End-to-end encrypted chat",
   "frames": [
     { "group": "Pain", "name": "Freedom", "question": "How much does this ease the need for freedom?" },
     { "group": "Pain", "name": "Independence", "question": "How much does this ease the need for independence?" },

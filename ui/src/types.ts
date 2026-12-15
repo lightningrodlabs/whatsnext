@@ -43,6 +43,8 @@ export interface Versioned<T> {
   latestHash: ActionHashB64;
   author: AgentPubKeyB64;
   entry: T;
+  /** When the latest record was written, in milliseconds. */
+  timestamp?: number;
 }
 
 export interface ScoreRec {

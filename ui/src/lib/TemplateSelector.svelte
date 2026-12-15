@@ -6,16 +6,9 @@
     onapply,
   }: { open?: boolean; onapply: (template: Template | null) => void } = $props();
 
-  /** `null` is "Blank". `undefined` is no choice yet. */
-  let selected: Template | null | undefined = $state();
-
-  $effect(() => {
-    if (open) selected = undefined;
-  });
-
-  function apply() {
-    if (selected === undefined) return;
-    onapply(selected);
+  // One click picks a template and closes the dialog.
+  function apply(template: Template | null) {
+    onapply(template);
     open = false;
   }
 </script>
@@ -32,22 +25,20 @@
       <button
         type="button"
         class="card"
-        class:selected={selected === template}
-        onclick={() => (selected = template)}
+        onclick={() => apply(template)}
       >
         <h4>{template.name}</h4>
         <p>{template.description}</p>
         <span class="details">{template.frames.length} frames</span>
       </button>
     {/each}
-    <button type="button" class="card" class:selected={selected === null} onclick={() => (selected = null)}>
+    <button type="button" class="card" onclick={() => apply(null)}>
       <h4>Blank</h4>
       <p>Start with no frames.</p>
     </button>
   </div>
   <div slot="footer" class="actions">
     <sl-button onclick={() => (open = false)}>Cancel</sl-button>
-    <sl-button variant="primary" disabled={selected === undefined} onclick={apply}>Apply</sl-button>
   </div>
 </sl-dialog>
 
@@ -73,7 +64,8 @@
   .card:hover {
     border-color: var(--sl-color-neutral-500);
   }
-  .card.selected {
+  .card:hover,
+  .card:focus-visible {
     border-color: var(--sl-color-primary-500);
     background: var(--sl-color-primary-50);
   }

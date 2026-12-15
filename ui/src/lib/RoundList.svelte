@@ -1,11 +1,13 @@
 <script lang="ts">
   import type { ActionHashB64 } from '@holochain/client';
   import { getStore } from '../contexts';
-  import { emptyRoundsText, listedRounds, roundProgress, roundSummary } from '../round-summary';
+  import About from './About.svelte';
+  import { INTRO, INTRO_SUMMARY, emptyRoundsText, listedRounds, roundProgress, roundSummary } from '../round-summary';
 
   let { onopen, onnew }: { onopen: (roundHash: ActionHashB64) => void; onnew: () => void } = $props();
 
   const store = getStore();
+  let about = $state(false);
 
   // The store's sync loop fetches the items and scores of each listed round.
   const rows = $derived(
@@ -17,15 +19,32 @@
 </script>
 
 <header>
-  <h2>Rounds</h2>
-  {#if store.amSteward}
-    <sl-button variant="primary" onclick={onnew}>New round</sl-button>
+  <h2>Prioritizations</h2>
+  <span class="grow"></span>
+  <sl-button variant="text" onclick={() => (about = true)}>About</sl-button>
+  {#if store.amSteward && rows.length > 0}
+    <sl-button variant="primary" onclick={onnew}>New prioritization</sl-button>
   {/if}
 </header>
 
-{#if rows.length === 0}
-  <p class="empty">{emptyRoundsText(store.amSteward)}</p>
-{:else}
+<!-- The introduction: open while the list is empty, one line with an animated expand after that. -->
+<sl-details class="intro" summary={rows.length === 0 ? INTRO.title : INTRO_SUMMARY} open={rows.length === 0}>
+  <p>{INTRO.lead}</p>
+  <ol>
+    {#each INTRO.steps as step (step.name)}
+      <li><strong>{step.name}.</strong> {step.text}</li>
+    {/each}
+  </ol>
+  <p><sl-button variant="text" class="why" onclick={() => (about = true)}>Why does it work this way?</sl-button></p>
+  {#if rows.length === 0}
+    <p class="next">{emptyRoundsText(store.amSteward)}</p>
+    {#if store.amSteward}
+      <sl-button variant="primary" size="large" onclick={onnew}>Start the first prioritization</sl-button>
+    {/if}
+  {/if}
+</sl-details>
+
+{#if rows.length > 0}
   <ul>
     {#each rows as row (row.hash)}
       <li>
@@ -39,11 +58,22 @@
   </ul>
 {/if}
 
+<About bind:open={about} />
+
 <style>
   header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .grow {
+    flex: 1;
+  }
+  .why::part(base) {
+    padding: 0;
+  }
+  .why::part(label) {
+    padding: 0;
   }
   ul {
     list-style: none;
@@ -61,7 +91,8 @@
     padding: 0.75rem 1rem;
     border: 1px solid var(--sl-color-neutral-300);
     border-radius: var(--sl-border-radius-medium);
-    background: var(--sl-color-neutral-0);
+    background: var(--sl-panel-background-color, var(--sl-color-neutral-0));
+    box-shadow: var(--sl-shadow-x-small);
     text-align: left;
     font: inherit;
     cursor: pointer;
@@ -80,7 +111,23 @@
     color: var(--sl-color-neutral-700);
     font-size: 0.9rem;
   }
-  .empty {
-    color: var(--sl-color-neutral-600);
+  .intro {
+    max-width: 44rem;
+    margin: 0 0 1rem;
+  }
+  .intro::part(summary) {
+    font-weight: 600;
+  }
+  .intro p:first-child {
+    margin-top: 0;
+  }
+  .intro ol {
+    padding-left: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+  .next {
+    font-weight: 600;
   }
 </style>

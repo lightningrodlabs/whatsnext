@@ -8,7 +8,21 @@ import {
 import { toPlain } from './plain';
 import { ROLE_NAME, ZOME_NAME, type Frame, type Item, type Round } from './types';
 
-export type WhatsnextSignal = { type: 'RoundsChanged' } | { type: 'RoundChanged'; round: ActionHash };
+/**
+ * The records a write made, sent inside the signal. The receiver shows them at once
+ * and does not wait for gossip to bring them.
+ */
+export interface Changes {
+  rounds?: VersionedRecord[];
+  items?: VersionedRecord[];
+  frames?: VersionedRecord[];
+  scores?: HcRecord[];
+  allocations?: HcRecord[];
+}
+
+export type WhatsnextSignal =
+  | { type: 'RoundsChanged'; changes?: Changes }
+  | { type: 'RoundChanged'; round: ActionHash; changes?: Changes };
 
 /** What `get_rounds`, `get_items` and `get_frames` return per entry: the latest record of one original. */
 export interface VersionedRecord {

@@ -11,3 +11,14 @@ export function getStore(): WhatsnextStore {
   if (!store) throw new Error('whatsnext: no store in context');
   return store;
 }
+
+/** What a component can ask of Moss. `addToPocket` is absent outside Moss. */
+export interface WeaveContext {
+  profilesClient?: unknown;
+  /** Puts the prioritization in the Moss pocket. */
+  addToPocket?: (roundHash: string) => void;
+}
+
+export function getWeave(): WeaveContext {
+  return getContext<WeaveContext | undefined>(weaveContext) ?? {};
+}

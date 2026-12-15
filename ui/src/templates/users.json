@@ -3,6 +3,9 @@
   "name": "Features by user type",
   "description": "Score each feature by how much it matters to each type of user, and by its cost.",
   "itemTerm": "feature",
+  "title": "[Project] features by user type",
+  "titleExample": "Moss MVP features by user type",
+  "itemExample": "Offline invites",
   "frames": [
     { "group": "Users", "name": "Families", "question": "How much does this matter for families?" },
     { "group": "Users", "name": "Businesses", "question": "How much does this matter for businesses?" },

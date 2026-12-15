@@ -133,10 +133,82 @@ describe('WhatsnextStore', () => {
     });
     const order = fake.calls.filter((c) => ['create_score', 'get_scores', 'notify_peers'].includes(c));
     expect(order).toEqual(['create_score', 'get_scores', 'notify_peers']);
-    expect(fake.client.notifyPeers).toHaveBeenCalledWith([hash(BOB)], {
-      type: 'RoundChanged',
-      round: hash(ROUND),
-    });
+    expect(fake.client.notifyPeers).toHaveBeenCalledWith(
+      [hash(BOB)],
+      expect.objectContaining({ type: 'RoundChanged', round: hash(ROUND) }),
+    );
+  });
+
+  it('sends no signal to a peer that Moss reports as offline', async () => {
+    const fake = fakeClient();
+    const statuses = { [b64(BOB)]: { status: 'offline' } };
+    const store = new WhatsnextStore(fake.asClient, false, peers, () => statuses);
+    await store.setScore(b64(ROUND), b64(ITEM), b64(FRAME), 4, '', 1);
+    expect(fake.client.notifyPeers).not.toHaveBeenCalled();
+    statuses[b64(BOB)] = { status: 'online' };
+    await store.setScore(b64(ROUND), b64(ITEM), b64(FRAME), 5, '', 1);
+    expect(fake.client.notifyPeers).toHaveBeenCalledTimes(1);
+  });
+
+  it('setScore sends the new record inside the signal', async () => {
+    const fake = fakeClient();
+    const store = new WhatsnextStore(fake.asClient, false, peers);
+    await store.setScore(b64(ROUND), b64(ITEM), b64(FRAME), 4, 'why', 1);
+    const signal = fake.client.notifyPeers.mock.calls[0][1] as any;
+    expect(signal.changes.scores).toHaveLength(1);
+    expect(signal.changes.scores[0]).toBe(fake.client.createScore.mock.results[0].value);
+  });
+
+  it('a score inside a signal shows at once, before the local store holds it', async () => {
+    const fake = fakeClient();
+    const store = new WhatsnextStore(fake.asClient, false, peers);
+    const stop = store.start(b64(ROUND));
+    await vi.waitFor(() => expect(fake.client.getScores).toHaveBeenCalled());
+
+    fake.emit({ type: 'RoundChanged', round: hash(ROUND), changes: { scores: [scoreRecord(50, BOB, 5)] } });
+    // No fetch ran yet: the local store still returns no scores.
+    expect(store.roundData(b64(ROUND)).scores.map((s) => [s.author, s.value])).toEqual([[b64(BOB), 5]]);
+
+    // The local store holds it later. The score shows once, not twice.
+    fake.data.scores = [scoreRecord(50, BOB, 5)];
+    await store.syncRound(b64(ROUND));
+    expect(store.roundData(b64(ROUND)).scores).toHaveLength(1);
+    stop();
+  });
+
+  it('a record inside a signal that does not decode is skipped', async () => {
+    const fake = fakeClient();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const store = new WhatsnextStore(fake.asClient, false, peers);
+    const stop = store.start(b64(ROUND));
+    fake.emit({ type: 'RoundChanged', round: hash(ROUND), changes: { scores: [{} as any, scoreRecord(51, BOB, 2)] } });
+    expect(store.roundData(b64(ROUND)).scores).toHaveLength(1);
+    expect(warn).toHaveBeenCalled();
+    stop();
+  });
+
+  it('a write tells the other windows of the person, also with no peer', async () => {
+    const fake = fakeClient();
+    const posted: WhatsnextSignal[] = [];
+    const windows = { post: (m: WhatsnextSignal) => void posted.push(m), listen: () => () => {}, close: () => {} };
+    const store = new WhatsnextStore(fake.asClient, false, async () => [], undefined, 'some', windows);
+    await store.setScore(b64(ROUND), b64(ITEM), b64(FRAME), 4, '', 1);
+    expect(fake.client.notifyPeers).not.toHaveBeenCalled();
+    expect(posted).toHaveLength(1);
+    expect(posted[0].changes?.scores).toHaveLength(1);
+  });
+
+  it('a message from another window starts a fetch of that round', async () => {
+    const fake = fakeClient();
+    let fromWindow: ((m: WhatsnextSignal) => void) | undefined;
+    const windows = { post: () => {}, listen: (cb: (m: WhatsnextSignal) => void) => ((fromWindow = cb), () => {}), close: () => {} };
+    const store = new WhatsnextStore(fake.asClient, false, peers, undefined, 'some', windows);
+    const stop = store.start(b64(ROUND));
+    await vi.waitFor(() => expect(fake.client.getScores).toHaveBeenCalledTimes(1));
+    fromWindow?.({ type: 'RoundChanged', round: hash(ROUND), changes: { scores: [scoreRecord(60, ALICE, 2)] } });
+    expect(store.roundData(b64(ROUND)).scores).toHaveLength(1);
+    await vi.waitFor(() => expect(fake.client.getScores).toHaveBeenCalledTimes(2));
+    stop();
   });
 
   it('a rejected notify_peers does not reject the write', async () => {
@@ -156,10 +228,10 @@ describe('WhatsnextStore', () => {
     await expect(store.setScore(b64(ROUND), b64(ITEM), b64(FRAME), 4, '', 1)).resolves.toBeUndefined();
     expect(fake.client.createScore).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(fake.client.notifyPeers).toHaveBeenCalledWith([hash(BOB)], {
-      type: 'RoundChanged',
-      round: hash(ROUND),
-    });
+    expect(fake.client.notifyPeers).toHaveBeenCalledWith(
+      [hash(BOB)],
+      expect.objectContaining({ type: 'RoundChanged', round: hash(ROUND) }),
+    );
   });
 
   it('a failed create_score rejects the write and notifies nobody', async () => {
@@ -540,7 +612,7 @@ describe('WhatsnextStore', () => {
       trashed: false,
     });
     expect(fake.calls.indexOf('get_rounds')).toBeGreaterThan(fake.calls.indexOf('create_frame'));
-    expect(fake.client.notifyPeers).toHaveBeenCalledWith([hash(BOB)], { type: 'RoundsChanged' });
+    expect(fake.client.notifyPeers).toHaveBeenCalledWith([hash(BOB)], expect.objectContaining({ type: 'RoundsChanged' }));
   });
 
   it('updateRound sends the latest hash as previous_hash and the merged entry', async () => {
@@ -555,10 +627,10 @@ describe('WhatsnextStore', () => {
       previous_hash: hash(9),
       entry: round({ stage: 'reveal' }),
     });
-    expect(fake.client.notifyPeers).toHaveBeenCalledWith([hash(BOB)], {
-      type: 'RoundChanged',
-      round: hash(ROUND),
-    });
+    expect(fake.client.notifyPeers).toHaveBeenCalledWith(
+      [hash(BOB)],
+      expect.objectContaining({ type: 'RoundChanged', round: hash(ROUND) }),
+    );
   });
 
   it('removeRound updates the round with trashed true and keeps its other fields', async () => {
@@ -572,7 +644,7 @@ describe('WhatsnextStore', () => {
       previous_hash: hash(9),
       entry: round({ title: 'Old', trashed: true }),
     });
-    expect(fake.client.notifyPeers).toHaveBeenCalledWith([hash(BOB)], { type: 'RoundChanged', round: hash(ROUND) });
+    expect(fake.client.notifyPeers).toHaveBeenCalledWith([hash(BOB)], expect.objectContaining({ type: 'RoundChanged', round: hash(ROUND) }));
   });
 
   it('updateItem sends the latest hash as previous_hash and notifies with the round of the item', async () => {
@@ -589,10 +661,10 @@ describe('WhatsnextStore', () => {
       entry: { ...entry, trashed: true },
     });
     expect(fake.client.getItems).toHaveBeenCalledWith(hash(ROUND));
-    expect(fake.client.notifyPeers).toHaveBeenCalledWith([hash(BOB)], {
-      type: 'RoundChanged',
-      round: hash(ROUND),
-    });
+    expect(fake.client.notifyPeers).toHaveBeenCalledWith(
+      [hash(BOB)],
+      expect.objectContaining({ type: 'RoundChanged', round: hash(ROUND) }),
+    );
   });
 
   it('setAllocation sends the points as a list of frame hashes', async () => {

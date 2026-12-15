@@ -33,7 +33,7 @@ const QUESTION: Record<Stage, string> = {
   score: 'Start scoring?',
   reveal: 'Reveal now?',
   rescore: 'Start the re-score?',
-  final: 'Close the round?',
+  final: 'Close the prioritization?',
 };
 
 function cellsLine(p: Progress): string {
@@ -103,3 +103,24 @@ export function frameBarText(name: string, bar: FrameBar): string {
   const text = `${name}: ${bar.complete} of ${bar.of} people scored every item`;
   return bar.unscored ? `${text}. Nobody has scored it yet` : text;
 }
+
+export type Tab = 'items' | 'score' | 'results';
+
+/**
+ * The tabs of a round and the one that opens first, by stage.
+ * Collect has nothing to score or show yet, so it has the items and frames alone.
+ */
+export function tabsFor(stage: Stage): { tabs: Tab[]; active: Tab } {
+  switch (stage) {
+    case 'collect':
+      return { tabs: ['items'], active: 'items' };
+    case 'score':
+    case 'rescore':
+      return { tabs: ['items', 'score', 'results'], active: 'score' };
+    case 'reveal':
+    case 'final':
+      return { tabs: ['items', 'score', 'results'], active: 'results' };
+  }
+}
+
+export const TAB_NAMES: Record<Tab, string> = { items: 'Items and frames', score: 'Score', results: 'Results' };

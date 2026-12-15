@@ -76,6 +76,7 @@ describe('toVersioned', () => {
       latestHash: b64(2),
       author: b64(20),
       entry,
+      timestamp: 0,
     });
   });
 

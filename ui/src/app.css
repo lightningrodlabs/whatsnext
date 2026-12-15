@@ -1,11 +1,16 @@
 :root {
   font-family: system-ui, sans-serif;
-  /*
-   * Committed to light, not `light dark`. Shoelace's light theme is the only
-   * one loaded (see src/shoelace.ts), so letting the UA paint dark form
-   * controls over a light page would only ever mismatch.
-   */
+  /* Light unless Moss says dark. theme.ts sets the class and the theme colors. */
   color-scheme: light;
+}
+
+:root.sl-theme-dark {
+  color-scheme: dark;
+}
+
+/* Shoelace draws the text of a primary button in neutral-0, which a theme sets to its surface color. */
+sl-button[variant='primary']::part(base) {
+  color: var(--wn-text-on-accent, var(--sl-color-neutral-0, #fff));
 }
 
 body {
@@ -33,4 +38,13 @@ body {
 .error {
   color: #b00020;
   white-space: pre-wrap;
+}
+
+/* A raised block on the page: the lists of a prioritization and the rows of the list of them. */
+.card {
+  padding: 0.75rem 1rem;
+  background: var(--sl-panel-background-color, #fff);
+  border: 1px solid var(--sl-color-neutral-200, #e4e4e7);
+  border-radius: var(--sl-border-radius-large, 0.5rem);
+  box-shadow: var(--sl-shadow-x-small);
 }

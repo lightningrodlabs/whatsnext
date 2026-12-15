@@ -49,7 +49,7 @@
 
 <section class="process">
   <div class="row steps">
-    <ol aria-label="Round steps">
+    <ol aria-label="Steps">
       {#each STAGES as s, i (s)}
         <li class:past={i < current} class:current={i === current} class:later={i > current} aria-current={i === current ? 'step' : undefined}>
           {#if i < current}<sl-icon name="check2" label="Done"></sl-icon>{/if}

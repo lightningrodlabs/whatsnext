@@ -41,8 +41,8 @@ export function canSaveRound(round: Round, draft: RoundDraft): boolean {
 }
 
 export function removeRoundQuestion(title: string): string {
-  return `Remove the round "${title}"? It goes away for everyone. You cannot bring it back.`;
+  return `Remove the prioritization "${title}"? It goes away for everyone. You cannot bring it back.`;
 }
 
 /** What an open round shows after a steward removed it. */
-export const ROUND_REMOVED_TEXT = 'A steward removed this round.';
+export const ROUND_REMOVED_TEXT = 'A steward removed this prioritization.';

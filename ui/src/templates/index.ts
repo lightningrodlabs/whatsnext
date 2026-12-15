@@ -13,6 +13,12 @@ export interface Template {
   name: string;
   description: string;
   itemTerm: string;
+  /** The starting title. A part in [brackets] is for the steward to replace. */
+  title: string;
+  /** A finished title, shown as help. */
+  titleExample: string;
+  /** A title of one item, shown as a placeholder. */
+  itemExample: string;
   frames: TemplateFrame[];
 }
 

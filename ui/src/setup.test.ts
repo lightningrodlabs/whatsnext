@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyTemplate, canCreate, forCreate, titleReady } from './setup';
+import { applyTemplate, applyTemplateText, hasBlank, itemPlaceholder, titleHelp, canCreate, forCreate, titleReady } from './setup';
 import { templates } from './templates';
 
 const frame = { group: 'Users', name: 'Families', question: 'How much?' };
@@ -65,5 +65,54 @@ describe('titleReady', () => {
     expect(titleReady('Q1')).toBe(true);
     expect(titleReady('')).toBe(false);
     expect(titleReady('   ')).toBe(false);
+  });
+});
+
+describe('applyTemplateText', () => {
+  const [a, b] = templates;
+
+  it('fills a blank title and description from the template', () => {
+    expect(applyTemplateText(a, null, '', ' ')).toEqual({ title: a.title, description: a.description });
+  });
+
+  it('keeps text the steward typed', () => {
+    expect(applyTemplateText(a, null, 'Q1 features', 'mine')).toEqual({ title: 'Q1 features', description: 'mine' });
+  });
+
+  it('replaces the text of the template picked before', () => {
+    expect(applyTemplateText(b, a, a.title, a.description)).toEqual({ title: b.title, description: b.description });
+  });
+
+  it('clears the text of the template picked before for Blank', () => {
+    expect(applyTemplateText(null, a, a.title, 'mine')).toEqual({ title: '', description: 'mine' });
+  });
+});
+
+describe('template blanks', () => {
+  const a = templates[0];
+
+  it('a title with a [blank] cannot be created', () => {
+    expect(hasBlank(a.title)).toBe(true);
+    expect(canCreate(a.title, [frame])).toBe(false);
+    expect(canCreate(a.titleExample, [frame])).toBe(true);
+  });
+
+  it('the help says what to replace, with the example of the template', () => {
+    expect(titleHelp(a, a.title)).toContain('Replace the part in [brackets]');
+    expect(titleHelp(a, a.title)).toContain(a.titleExample);
+    expect(titleHelp(a, 'Moss MVP')).toBe('');
+    expect(titleHelp(null, '')).toBe('');
+  });
+
+  it('every template title has a blank and an example without one', () => {
+    for (const t of templates) {
+      expect(hasBlank(t.title)).toBe(true);
+      expect(hasBlank(t.titleExample)).toBe(false);
+    }
+  });
+
+  it('the item placeholder uses the item term and example', () => {
+    expect(itemPlaceholder(a)).toBe('Title of a feature, for example "Offline invites"');
+    expect(itemPlaceholder(null)).toBe('Title');
   });
 });

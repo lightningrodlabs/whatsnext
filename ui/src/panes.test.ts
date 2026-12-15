@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   allocationState,
+  pointsFromSliders,
+  slidersFromPoints,
+  headings,
+  shareColor,
   canAddFrame,
   canAddItem,
   canEdit,
@@ -14,6 +18,7 @@ import {
   reasonState,
   rescoreHint,
   scoreRows,
+  collectHint,
 } from './panes';
 import type { AllocationRec, Frame, Round, ScoreRec, Stage, Versioned } from './types';
 
@@ -212,5 +217,90 @@ describe('reasonShown', () => {
   it('shows the saved reason without a draft', () => {
     expect(reasonShown({ reason: 'saved' }, null)).toBe('saved');
     expect(reasonShown(null, null)).toBe('');
+  });
+});
+
+describe('collectHint', () => {
+  const r = (on: boolean, stage = 'collect') =>
+    ({ title: 't', description: '', stage, members_add_items: on, members_add_frames: on, trashed: false }) as any;
+
+  it('tells a steward why the tools show while members cannot add', () => {
+    expect(collectHint('frame', r(false), true)).toContain(
+      'Members cannot add frames here. As a steward, you can add, edit and remove them.',
+    );
+  });
+
+  it('tells a member that only stewards add', () => {
+    expect(collectHint('frame', r(false), false)).toContain('Only stewards add frames here.');
+  });
+
+  it('tells a member they can add with the switch on', () => {
+    expect(collectHint('item', r(true), false)).toContain('You can add items.');
+  });
+
+  it('treats the switch as off after collect', () => {
+    expect(collectHint('item', r(true, 'score'), false)).toContain('Only stewards add items');
+  });
+
+  it('says what the list is', () => {
+    expect(collectHint('item', r(true), true)).toContain('Items are the options the group ranks.');
+    expect(collectHint('frame', r(true), true)).toContain('Frames are the points of view.');
+  });
+});
+
+describe('pointsFromSliders', () => {
+  it('keeps the ratios and sums to 100', () => {
+    expect(pointsFromSliders({ a: 5, b: 10, c: 5 }, ['a', 'b', 'c'])).toEqual({ a: 25, b: 50, c: 25 });
+  });
+
+  it('sums to 100 with every slider at the top', () => {
+    const p = pointsFromSliders({ a: 10, b: 10, c: 10 }, ['a', 'b', 'c']);
+    expect(Object.values(p).reduce((x, y) => x + y, 0)).toBe(100);
+    expect(p).toEqual({ a: 34, b: 33, c: 33 });
+  });
+
+  it('gives all zeros for all sliders at 0, and skips frames that are not live', () => {
+    expect(pointsFromSliders({ a: 0, gone: 9 }, ['a', 'b'])).toEqual({ a: 0, b: 0 });
+  });
+});
+
+describe('slidersFromPoints', () => {
+  it('puts the largest at the top and keeps the ratios', () => {
+    expect(slidersFromPoints({ a: 25, b: 50, c: 25 }, ['a', 'b', 'c'])).toEqual({ a: 5, b: 10, c: 5 });
+  });
+
+  it('is all zeros with no points', () => {
+    expect(slidersFromPoints({}, ['a', 'b'])).toEqual({ a: 0, b: 0 });
+  });
+
+  it('gives back the sliders that made the points', () => {
+    const sliders = { a: 3, b: 10, c: 7, d: 0 };
+    const frames = ['a', 'b', 'c', 'd'];
+    expect(slidersFromPoints(pointsFromSliders(sliders, frames), frames)).toEqual(sliders);
+  });
+});
+
+describe('shareColor', () => {
+  it('gives each frame its own hue', () => {
+    const colors = [0, 1, 2, 3].map((i) => shareColor(i, 4));
+    expect(new Set(colors).size).toBe(4);
+    expect(colors[1]).toBe('hsl(90 55% 50%)');
+  });
+});
+
+describe('headings', () => {
+  it('lists each heading once, trimmed, in order, without blanks', () => {
+    expect(headings(['Users', ' Delivery ', '', 'Users', '  '])).toEqual(['Users', 'Delivery']);
+  });
+});
+
+describe('collectHint with no known members', () => {
+  const r = { title: 't', description: '', stage: 'collect', members_add_items: false, members_add_frames: false, trashed: false } as any;
+
+  it('says nothing about members to a steward', () => {
+    for (const m of ['none', 'unknown'] as const) {
+      expect(collectHint('frame', r, true, m)).not.toMatch(/[Mm]ember|steward/);
+      expect(collectHint('frame', r, true, m)).toContain('Frames are the points of view.');
+    }
   });
 });

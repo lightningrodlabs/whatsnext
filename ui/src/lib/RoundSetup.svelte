@@ -1,7 +1,10 @@
 <script lang="ts">
   import type { ActionHashB64 } from '@holochain/client';
   import { getStore } from '../contexts';
-  import { applyTemplate, canCreate, forCreate, type DraftItem } from '../setup';
+  import { applyTemplate, applyTemplateText, itemPlaceholder, titleHelp, canCreate, forCreate, type DraftItem } from '../setup';
+  import { FRAME_HEADING_HINT } from '../panes';
+  import HeadingPicker from './HeadingPicker.svelte';
+  import { memberSwitchNote, showMemberSwitches } from '../steward';
   import type { Template, TemplateFrame } from '../templates';
   import TemplateSelector from './TemplateSelector.svelte';
 
@@ -29,12 +32,21 @@
 
   function onapply(template: Template | null) {
     if (frames.length > 0) pending = template;
-    else frames = applyTemplate(template);
+    else use(template);
+  }
+
+  /** The template picked last, so a new pick can replace its title and description. */
+  let applied: Template | null = $state(null);
+
+  function use(template: Template | null) {
+    frames = applyTemplate(template);
+    ({ title, description } = applyTemplateText(template, applied, title, description));
+    applied = template;
   }
 
   function replaceFrames() {
     if (pending === undefined) return;
-    frames = applyTemplate(pending);
+    use(pending);
     pending = undefined;
   }
 
@@ -67,12 +79,17 @@
 </script>
 
 <header>
-  <h2>New round</h2>
+  <h2>New prioritization</h2>
   <sl-button onclick={() => (choosing = true)}>Use a template</sl-button>
 </header>
 
 <section>
-  <sl-input label="Title" value={title} onsl-input={(e: Event) => (title = text(e))}></sl-input>
+  <sl-input
+    label="Title"
+    value={title}
+    help-text={titleHelp(applied, title)}
+    onsl-input={(e: Event) => (title = text(e))}
+  ></sl-input>
   <sl-textarea
     label="Description"
     rows="2"
@@ -85,7 +102,7 @@
   <h3>Items</h3>
   {#each items as item, i}
     <div class="row">
-      <sl-input placeholder="Title" value={item.title} onsl-input={(e: Event) => (item.title = text(e))}></sl-input>
+      <sl-input placeholder={itemPlaceholder(applied)} value={item.title} onsl-input={(e: Event) => (item.title = text(e))}></sl-input>
       <sl-input
         placeholder="Description"
         value={item.description}
@@ -99,9 +116,10 @@
 
 <section>
   <h3>Frames</h3>
+  <p class="hint">Frames are the points of view. Each person scores every item in every frame. {FRAME_HEADING_HINT}</p>
   {#each frames as frame, i}
     <div class="row frame">
-      <sl-input placeholder="Group" value={frame.group} onsl-input={(e: Event) => (frame.group = text(e))}></sl-input>
+      <HeadingPicker bind:value={frame.group} options={frames.map((f) => f.group)} />
       <sl-input placeholder="Name" value={frame.name} onsl-input={(e: Event) => (frame.name = text(e))}></sl-input>
       <sl-input
         placeholder="Question"
@@ -114,6 +132,7 @@
   <sl-button size="small" onclick={() => frames.push({ group: '', name: '', question: '' })}>Add frame</sl-button>
 </section>
 
+{#if showMemberSwitches(store.members)}
 <section>
   <sl-switch
     checked={membersAddItems}
@@ -127,7 +146,9 @@
   >
     Members can add frames
   </sl-switch>
+  {#if memberSwitchNote(store.members)}<p class="hint">{memberSwitchNote(store.members)}</p>{/if}
 </section>
+{/if}
 
 {#if error}
   <p class="error">{error}</p>
@@ -191,5 +212,10 @@
   }
   .error {
     color: var(--sl-color-danger-600);
+  }
+  .hint {
+    margin: 0 0 0.5rem;
+    color: var(--sl-color-neutral-700);
+    font-size: 0.9rem;
   }
 </style>

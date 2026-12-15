@@ -75,7 +75,7 @@ describe('canSaveRound', () => {
 describe('removeRoundQuestion', () => {
   it('names the round', () => {
     expect(removeRoundQuestion('Q1')).toBe(
-      'Remove the round "Q1"? It goes away for everyone. You cannot bring it back.',
+      'Remove the prioritization "Q1"? It goes away for everyone. You cannot bring it back.',
     );
   });
 });

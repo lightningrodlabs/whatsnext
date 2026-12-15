@@ -24,6 +24,7 @@ export function toVersioned<T>(v: { original_hash: ActionHash; record: HcRecord 
     latestHash: encodeHashToBase64(v.record.signed_action.hashed.hash),
     author: authorOf(v.record),
     entry: entryOf<T>(v.record),
+    timestamp: millisOf(v.record),
   };
 }
 
@@ -52,4 +53,12 @@ export function toAllocationRec(record: HcRecord): AllocationRec {
   const points: AllocationRec['points'] = {};
   for (const p of entry.points) points[encodeHashToBase64(p.frame_hash)] = p.points;
   return { author: authorOf(record), timestamp: millisOf(record), points };
+}
+
+/** The hash of a record's action. */
+export const hashOf = (record: HcRecord) => encodeHashToBase64(record.signed_action.hashed.hash);
+
+/** The round that an item, a frame, a score or an allocation belongs to. */
+export function roundHashOf(record: HcRecord): string {
+  return encodeHashToBase64(entryOf<{ round_hash: ActionHash }>(record).round_hash);
 }

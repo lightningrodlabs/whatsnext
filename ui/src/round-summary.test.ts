@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyRoundsText, listedRounds, roundProgress, roundSummary } from './round-summary';
+import { INTRO, INTRO_SUMMARY, emptyRoundsText, listedRounds, roundProgress, roundSummary } from './round-summary';
 import type { RoundData } from './stores/whatsnext.svelte';
 import type { Progress, Round, ScoreRec, Stage, Versioned } from './types';
 
@@ -92,11 +92,11 @@ describe('roundProgress', () => {
 
 describe('emptyRoundsText', () => {
   it('tells a member that a steward starts rounds', () => {
-    expect(emptyRoundsText(false)).toBe('No rounds yet. A steward can start one.');
+    expect(emptyRoundsText(false)).toContain('A steward of this group can start one');
   });
 
   it('tells a steward there are none yet', () => {
-    expect(emptyRoundsText(true)).toBe('No rounds yet.');
+    expect(emptyRoundsText(true)).toContain('Start the first prioritization');
   });
 });
 
@@ -111,5 +111,17 @@ describe('listedRounds', () => {
   it('leaves out the trashed rounds and keeps the order', () => {
     const rounds = [versioned('a', false), versioned('b', true), versioned('c', false)];
     expect(listedRounds(rounds).map((r) => r.originalHash)).toEqual(['a', 'c']);
+  });
+});
+
+describe('INTRO', () => {
+  it('describes the five stages in order', () => {
+    expect(INTRO.steps.map((s) => s.name)).toEqual(['Collect', 'Score', 'Reveal', 'Re-score', 'Final']);
+  });
+});
+
+describe('INTRO_SUMMARY', () => {
+  it('names the five steps on one line', () => {
+    expect(INTRO_SUMMARY).toBe('Decide together what comes next: Collect → Score → Reveal → Re-score → Final');
   });
 });

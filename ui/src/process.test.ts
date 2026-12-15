@@ -90,7 +90,7 @@ describe('processView', () => {
     expect(v.groupLine).toBe('5 of 20 people re-scored. 9 split their points. 4 scores changed');
     expect(v.bar).toBe(0.25);
     expect(v.personalLine).toBe('Change a score only where the discussion moved you');
-    expect(v.nextQuestion).toBe('5 of 20 people re-scored. 9 split their points. 4 scores changed. Close the round?');
+    expect(v.nextQuestion).toBe('5 of 20 people re-scored. 9 split their points. 4 scores changed. Close the prioritization?');
   });
 
   it('counts cells in final with no personal line', () => {
@@ -140,5 +140,21 @@ describe('frameBarText', () => {
     expect(frameBarText('Pain', { frameHash: 'f1', complete: 0, of: 4, unscored: true })).toBe(
       'Pain: 0 of 4 people scored every item. Nobody has scored it yet',
     );
+  });
+});
+
+describe('tabsFor', () => {
+  it('shows only the items and frames in collect', async () => {
+    const { tabsFor } = await import('./process');
+    expect(tabsFor('collect')).toEqual({ tabs: ['items'], active: 'items' });
+  });
+
+  it('opens the score tab in the scoring stages and the results tab after', async () => {
+    const { tabsFor } = await import('./process');
+    expect(tabsFor('score').active).toBe('score');
+    expect(tabsFor('rescore').active).toBe('score');
+    expect(tabsFor('reveal').active).toBe('results');
+    expect(tabsFor('final').active).toBe('results');
+    expect(tabsFor('final').tabs).toEqual(['items', 'score', 'results']);
   });
 });

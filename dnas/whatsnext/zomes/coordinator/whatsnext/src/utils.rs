@@ -8,7 +8,7 @@ pub struct UpdateInput<T> {
     pub entry: T,
 }
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct Versioned {
     pub original_hash: ActionHash,
     pub record: Record,

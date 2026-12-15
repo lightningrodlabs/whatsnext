@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { ActionHashB64 } from '@holochain/client';
   import { getStore } from '../contexts';
-  import { canAddFrame, canAddItem, canEdit, frameReady, framesByGroup, itemReady } from '../panes';
+  import { canAddFrame, canAddItem, canEdit, collectHint, FRAME_HEADING_HINT, frameReady, framesByGroup, itemReady } from '../panes';
+  import HeadingPicker from './HeadingPicker.svelte';
   import type { Frame, Item, Round, Versioned } from '../types';
 
   let {
@@ -91,8 +92,9 @@
   <p class="error">{error}</p>
 {/if}
 
-<section>
+<section class="card">
   <h3>Items</h3>
+  <p class="hint">{collectHint('item', round, store.amSteward, store.members)}</p>
   {#if liveItems.length === 0}
     <p class="empty">No items yet.</p>
   {/if}
@@ -133,8 +135,9 @@
   {/if}
 </section>
 
-<section>
+<section class="card">
   <h3>Frames</h3>
+  <p class="hint">{collectHint('frame', round, store.amSteward, store.members)}</p>
   {#if groups.length === 0}
     <p class="empty">No frames yet.</p>
   {/if}
@@ -146,7 +149,7 @@
           {#if editing?.kind === 'frame' && editing.v.originalHash === frame.originalHash}
             {@const e = editing}
             <div class="form frame">
-              <sl-input placeholder="Group" value={e.group} onsl-input={(ev: Event) => (e.group = text(ev))}></sl-input>
+              <HeadingPicker bind:value={e.group} options={groups.map((g) => g.group)} />
               <sl-input placeholder="Name" value={e.name} onsl-input={(ev: Event) => (e.name = text(ev))}></sl-input>
               <sl-input placeholder="Question" value={e.question} onsl-input={(ev: Event) => (e.question = text(ev))}></sl-input>
               <sl-button size="small" variant="primary" disabled={!frameReady(e) || busy} onclick={saveEdit}>Save</sl-button>
@@ -178,8 +181,9 @@
     </ul>
   {/each}
   {#if addFrame}
+    <p class="hint">{FRAME_HEADING_HINT}</p>
     <div class="form frame">
-      <sl-input placeholder="Group" value={newFrame.group} onsl-input={(e: Event) => (newFrame.group = text(e))}></sl-input>
+      <HeadingPicker bind:value={newFrame.group} options={groups.map((g) => g.group)} />
       <sl-input placeholder="Name" value={newFrame.name} onsl-input={(e: Event) => (newFrame.name = text(e))}></sl-input>
       <sl-input placeholder="Question" value={newFrame.question} onsl-input={(e: Event) => (newFrame.question = text(e))}></sl-input>
       <sl-button size="small" disabled={!frameReady(newFrame) || busy} onclick={submitFrame}>Add frame</sl-button>
@@ -194,7 +198,7 @@
     if (e.target === e.currentTarget) trashing = undefined;
   }}
 >
-  {trashing?.kind === 'frame' ? trashing.v.entry.name : trashing?.v.entry.title} leaves the round. Its scores stop counting.
+  {trashing?.kind === 'frame' ? trashing.v.entry.name : trashing?.v.entry.title} leaves the prioritization. Its scores stop counting.
   <div slot="footer" class="actions">
     <sl-button onclick={() => (trashing = undefined)}>Keep</sl-button>
     <sl-button variant="danger" onclick={confirmTrash}>Trash</sl-button>
@@ -205,14 +209,22 @@
   section {
     margin-bottom: 1.25rem;
   }
+  /* The section title: larger and lighter than the bold item and frame names under it. */
   h3 {
-    font-size: 1rem;
-    margin: 0 0 0.5rem;
+    font-size: 1.35rem;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    margin: 0 0 0.25rem;
+    color: var(--sl-color-neutral-900);
   }
+  /* The heading of a set of frames: small capitals, so it does not read as a frame. */
   h4 {
-    font-size: 0.9rem;
-    margin: 0.75rem 0 0.25rem;
-    color: var(--sl-color-neutral-700);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin: 1rem 0 0.25rem;
+    color: var(--sl-color-neutral-600);
   }
   ul {
     list-style: none;
@@ -247,6 +259,11 @@
   }
   .form.frame {
     grid-template-columns: 1fr 1fr 2fr auto auto;
+  }
+  .hint {
+    margin: 0 0 0.5rem;
+    color: var(--sl-color-neutral-700);
+    font-size: 0.9rem;
   }
   .empty {
     color: var(--sl-color-neutral-600);
