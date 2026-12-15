@@ -1,0 +1,13 @@
+{
+  "id": "users",
+  "name": "Features by user type",
+  "description": "Score each feature by how much it matters to each type of user, and by its cost.",
+  "itemTerm": "feature",
+  "frames": [
+    { "group": "Users", "name": "Families", "question": "How much does this matter for families?" },
+    { "group": "Users", "name": "Businesses", "question": "How much does this matter for businesses?" },
+    { "group": "Users", "name": "Mutual-aid networks", "question": "How much does this matter for mutual-aid networks?" },
+    { "group": "Users", "name": "Disaster relief", "question": "How much does this matter for disaster relief?" },
+    { "group": "Delivery", "name": "Cost", "question": "How cheap is this to do? 5 is very cheap." }
+  ]
+}

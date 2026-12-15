@@ -1,0 +1,15 @@
+{
+  "id": "pain",
+  "name": "Features by burning pain",
+  "description": "Score each feature by how much it eases each pain that users feel, and by its cost.",
+  "itemTerm": "feature",
+  "frames": [
+    { "group": "Pain", "name": "Freedom", "question": "How much does this ease the need for freedom?" },
+    { "group": "Pain", "name": "Independence", "question": "How much does this ease the need for independence?" },
+    { "group": "Pain", "name": "Secrecy", "question": "How much does this ease the need for secrecy?" },
+    { "group": "Pain", "name": "Collaboration", "question": "How much does this ease the need for collaboration?" },
+    { "group": "Pain", "name": "Control", "question": "How much does this ease the need for control?" },
+    { "group": "Pain", "name": "Support", "question": "How much does this ease the need for support?" },
+    { "group": "Delivery", "name": "Cost", "question": "How cheap is this to do? 5 is very cheap." }
+  ]
+}

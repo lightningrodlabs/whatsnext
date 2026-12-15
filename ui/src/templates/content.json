@@ -1,0 +1,13 @@
+{
+  "id": "content",
+  "name": "Content pieces",
+  "description": "Score each content piece by how much it matters to each audience, by its effort, and by how much it gains from being done soon.",
+  "itemTerm": "piece",
+  "frames": [
+    { "group": "Audience", "name": "New users", "question": "How much does this matter for new users?" },
+    { "group": "Audience", "name": "Current users", "question": "How much does this matter for current users?" },
+    { "group": "Audience", "name": "Developers", "question": "How much does this matter for developers?" },
+    { "group": "Delivery", "name": "Effort", "question": "How cheap is this to do? 5 is very cheap." },
+    { "group": "Delivery", "name": "Timeliness", "question": "How much does this gain from being done soon?" }
+  ]
+}
