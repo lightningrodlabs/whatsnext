@@ -10,6 +10,7 @@
   import { WhatsnextStore } from './stores/whatsnext.svelte';
   import RoundList from './lib/RoundList.svelte';
   import RoundSetup from './lib/RoundSetup.svelte';
+  import RoundView from './lib/RoundView.svelte';
   import './shoelace';
 
   type View = { view: 'list' } | { view: 'setup' } | { view: 'round'; roundHash: ActionHashB64 };
@@ -71,18 +72,17 @@
     }
   });
 
-  const openHash = $derived(view.view === 'round' ? view.roundHash : undefined);
-  const openRound = $derived(store?.rounds.find((r) => r.originalHash === openHash));
+  const inRound = $derived(view.view === 'round');
 
-  // One sync loop at a time, restarted when the open round changes.
+  // One sync loop at a time. An open round runs its own loop in RoundView.
   let stop: (() => void) | undefined;
   $effect(() => {
     if (!store) return;
     const current = store;
-    const roundHash = openHash;
+    const listLoop = !inRound;
     untrack(() => {
       stop?.();
-      stop = current.start(roundHash);
+      stop = listLoop ? current.start() : undefined;
     });
   });
   onDestroy(() => stop?.());
@@ -101,7 +101,9 @@
       <RoundSetup oncreated={open} oncancel={showList} />
     {:else}
       <sl-button size="small" onclick={showList}>Back to rounds</sl-button>
-      <h2>{openRound?.entry.title ?? ''}</h2>
+      {#key view.roundHash}
+        <RoundView roundHash={view.roundHash} />
+      {/key}
     {/if}
   </main>
 {:else}

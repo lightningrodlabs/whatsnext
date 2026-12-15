@@ -15,7 +15,7 @@ export function roundSummary(round: Round, progress: Progress): { step: string; 
   const step = `Step ${STAGES.indexOf(round.stage) + 1} of ${STAGES.length}: ${STAGE_NAMES[round.stage]}`;
   switch (round.stage) {
     case 'collect':
-      return { step, completion: `${progress.items} items` };
+      return { step, completion: `${progress.frames} frames` };
     case 'score':
     case 'rescore':
       return { step, completion: `${progress.scorers} of ${progress.participants} scored` };

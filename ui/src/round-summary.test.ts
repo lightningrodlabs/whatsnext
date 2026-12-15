@@ -26,10 +26,10 @@ const progress = (stage: Stage): Progress => ({
 });
 
 describe('roundSummary', () => {
-  it('counts items in collect', () => {
+  it('counts frames in collect', () => {
     expect(roundSummary(round('collect'), progress('collect'))).toEqual({
       step: 'Step 1 of 5: Collect',
-      completion: '7 items',
+      completion: '3 frames',
     });
   });
 
