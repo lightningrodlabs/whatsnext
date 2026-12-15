@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyRoundsText, roundProgress, roundSummary } from './round-summary';
+import { emptyRoundsText, listedRounds, roundProgress, roundSummary } from './round-summary';
 import type { RoundData } from './stores/whatsnext.svelte';
 import type { Progress, Round, ScoreRec, Stage, Versioned } from './types';
 
@@ -9,6 +9,7 @@ const round = (stage: Stage): Round => ({
   stage,
   members_add_items: true,
   members_add_frames: false,
+  trashed: false,
 });
 
 const progress = (stage: Stage): Progress => ({
@@ -96,5 +97,19 @@ describe('emptyRoundsText', () => {
 
   it('tells a steward there are none yet', () => {
     expect(emptyRoundsText(true)).toBe('No rounds yet.');
+  });
+});
+
+describe('listedRounds', () => {
+  const versioned = (hash: string, trashed: boolean): Versioned<Round> => ({
+    originalHash: hash,
+    latestHash: hash,
+    author: 'alice',
+    entry: { ...round('score'), trashed },
+  });
+
+  it('leaves out the trashed rounds and keeps the order', () => {
+    const rounds = [versioned('a', false), versioned('b', true), versioned('c', false)];
+    expect(listedRounds(rounds).map((r) => r.originalHash)).toEqual(['a', 'c']);
   });
 });

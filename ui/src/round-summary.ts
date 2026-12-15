@@ -1,7 +1,12 @@
 import type { AgentPubKeyB64 } from '@holochain/client';
 import { progress as countProgress } from './aggregate';
 import type { RoundData } from './stores/whatsnext.svelte';
-import { STAGES, STAGE_NAMES, type Progress, type Round } from './types';
+import { STAGES, STAGE_NAMES, type Progress, type Round, type Versioned } from './types';
+
+/** The rounds the round list shows: all that are not trashed. */
+export function listedRounds(rounds: Versioned<Round>[]): Versioned<Round>[] {
+  return rounds.filter((r) => !r.entry.trashed);
+}
 
 /** The counts of one round, over its items and frames that are not trashed. */
 export function roundProgress(round: Round, data: RoundData, me: AgentPubKeyB64, participants: number): Progress {

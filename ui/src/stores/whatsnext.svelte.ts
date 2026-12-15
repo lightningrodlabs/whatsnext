@@ -7,6 +7,7 @@ import {
 } from '@holochain/client';
 import { latestScores } from '../aggregate';
 import { toAllocationRec, toScoreRec, toVersioned } from '../records';
+import { coalesce, mergeRequests, roundsToSync, SIGNAL_GAP_MS, type SyncRequest } from '../sync';
 import type { TemplateFrame } from '../templates';
 import type { AllocationRec, Frame, Item, Round, ScoreRec, Versioned } from '../types';
 import type { WhatsnextClient, WhatsnextSignal } from '../whatsnext-client';
@@ -23,11 +24,28 @@ export interface RoundData {
 
 const EMPTY: RoundData = { items: [], frames: [], scores: [], allocations: [] };
 
-/** Every score and allocation fetched so far for one round, by action hash. */
+/**
+ * Every score and allocation fetched so far for one round, by action hash.
+ * A record that did not decode is held as `null`, so the zome does not send it again.
+ */
 interface Fetched {
-  scores: Map<ActionHashB64, ScoreRec>;
-  allocations: Map<ActionHashB64, AllocationRec>;
+  scores: Map<ActionHashB64, ScoreRec | null>;
+  allocations: Map<ActionHashB64, AllocationRec | null>;
 }
+
+/** A record that does not decode is skipped with a warning. It never fails the sync. */
+function decoded<R, T>(records: R[], decode: (record: R) => T, what: string): (T | null)[] {
+  return records.map((record) => {
+    try {
+      return decode(record);
+    } catch (e) {
+      console.warn(`whatsnext: skipped ${what} that does not decode`, e);
+      return null;
+    }
+  });
+}
+
+const present = <T>(list: (T | null)[]): T[] => list.filter((v): v is T => v !== null);
 
 /**
  * All state the screens read, and every write.
@@ -42,6 +60,8 @@ export class WhatsnextStore {
 
   private data: Record<ActionHashB64, RoundData> = $state.raw({});
   private fetched = new Map<ActionHashB64, Fetched>();
+  /** Each round fetched so far, with the version (latest hash) it had at that fetch. */
+  private held = new Map<ActionHashB64, ActionHashB64>();
   /** The other people in the tool instance, as of the last sync. */
   private peers: AgentPubKey[] = [];
 
@@ -58,14 +78,25 @@ export class WhatsnextStore {
     return this.data[roundHash] ?? EMPTY;
   }
 
+  /** Fetches the round list and the peers. */
   async syncRounds(): Promise<void> {
-    const [rounds] = await Promise.all([this.client.getRounds(), this.refreshPeers()]);
-    this.rounds = rounds.map((v) => toVersioned<Round>(v));
+    await Promise.all([this.fetchRounds(), this.refreshPeers()]);
   }
 
-  /** Fetches the items and frames again, and the scores and allocations that are not held yet. */
+  /** Fetches the items and frames again, the scores and allocations that are not held yet, and the peers. */
   async syncRound(roundHash: ActionHashB64): Promise<void> {
+    await Promise.all([this.fetchRound(roundHash), this.refreshPeers()]);
+  }
+
+  /** Trashed rounds stay in `rounds`. The round list filters them. */
+  private async fetchRounds(): Promise<void> {
+    const rounds = await this.client.getRounds();
+    this.rounds = present(decoded(rounds, (v) => toVersioned<Round>(v), 'a round'));
+  }
+
+  private async fetchRound(roundHash: ActionHashB64): Promise<void> {
     const round_hash = decodeHashFromBase64(roundHash);
+    const version = this.rounds.find((r) => r.originalHash === roundHash)?.latestHash ?? '';
     let fetched = this.fetched.get(roundHash);
     if (!fetched) {
       fetched = { scores: new Map(), allocations: new Map() };
@@ -77,47 +108,68 @@ export class WhatsnextStore {
       this.client.getFrames(round_hash),
       this.client.getScores({ round_hash, known: known(fetched.scores) }),
       this.client.getAllocations({ round_hash, known: known(fetched.allocations) }),
-      this.refreshPeers(),
     ]);
-    for (const record of scores) {
-      const score = toScoreRec(record);
-      fetched.scores.set(score.hash, score);
-    }
-    for (const record of allocations) {
-      fetched.allocations.set(encodeHashToBase64(record.signed_action.hashed.hash), toAllocationRec(record));
-    }
+    const hashOf = (record: (typeof scores)[number]) => encodeHashToBase64(record.signed_action.hashed.hash);
+    decoded(scores, toScoreRec, 'a score').forEach((score, i) => fetched.scores.set(hashOf(scores[i]), score));
+    decoded(allocations, toAllocationRec, 'an allocation').forEach((allocation, i) =>
+      fetched.allocations.set(hashOf(allocations[i]), allocation),
+    );
     this.data = {
       ...this.data,
       [roundHash]: {
-        items: items.map((v) => toVersioned<Item>(v)),
-        frames: frames.map((v) => toVersioned<Frame>(v)),
-        scores: latestScores([...fetched.scores.values()]),
-        allocations: [...fetched.allocations.values()],
+        items: present(decoded(items, (v) => toVersioned<Item>(v), 'an item')),
+        frames: present(decoded(frames, (v) => toVersioned<Frame>(v), 'a frame')),
+        scores: latestScores(present([...fetched.scores.values()])),
+        allocations: present([...fetched.allocations.values()]),
       },
     };
+    this.held.set(roundHash, version);
+  }
+
+  /**
+   * One sync of the loop: the peers once, the round list, then the rounds that `roundsToSync` picks.
+   * A round that fails does not stop the others.
+   */
+  private async syncLoop(open: ActionHashB64 | undefined, request: SyncRequest): Promise<void> {
+    const peers = this.refreshPeers();
+    try {
+      await this.fetchRounds();
+    } finally {
+      // The open round is fetched even when the round list failed.
+      await Promise.all([
+        peers,
+        ...roundsToSync(this.rounds, this.held, open, request).map((hash) =>
+          this.fetchRound(hash).catch((e) => console.warn('whatsnext: could not fetch a round', e)),
+        ),
+      ]);
+    }
   }
 
   /**
    * Syncs at once, then on each peer signal and every 15 seconds while the document is visible.
-   * `roundHash` is the round that is open, if any. Returns the stop function.
+   * `roundHash` is the round that is open, if any. Without one, the loop serves the round list
+   * and fetches every listed round. Returns the stop function.
+   *
+   * At most one sync is in flight and one waits. Syncs that signals start are at least
+   * one second apart.
    */
   start(roundHash?: ActionHashB64): () => void {
-    const sync = async (withRound: boolean) => {
-      try {
-        await Promise.all([this.syncRounds(), withRound && roundHash ? this.syncRound(roundHash) : undefined]);
-      } catch (e) {
-        console.warn('whatsnext: could not refetch', e);
-      }
-    };
+    const queue = coalesce(
+      (request: SyncRequest) => this.syncLoop(roundHash, request),
+      mergeRequests,
+      SIGNAL_GAP_MS,
+      (e) => console.warn('whatsnext: could not refetch', e),
+    );
     const unsubscribe = this.client.onSignal((signal) => {
-      const forOpenRound = signal.type === 'RoundChanged' && encodeHashToBase64(signal.round) === roundHash;
-      void sync(forOpenRound);
+      const rounds = signal.type === 'RoundChanged' ? [encodeHashToBase64(signal.round)] : [];
+      queue.request({ all: false, rounds }, true);
     });
     const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') void sync(true);
+      if (document.visibilityState === 'visible') queue.request({ all: true, rounds: [] }, false);
     }, REFETCH_INTERVAL_MS);
-    void sync(true);
+    queue.request({ all: true, rounds: [] }, false);
     return () => {
+      queue.stop();
       unsubscribe();
       clearInterval(timer);
     };
@@ -141,6 +193,11 @@ export class WhatsnextStore {
     await this.client.updateRound(updateInput(v, changes));
     await this.syncAfterWrite(this.syncRounds());
     await this.notifyRound(v.originalHash);
+  }
+
+  /** The round goes out of every member's list. It stays on the DHT. */
+  removeRound(v: Versioned<Round>): Promise<void> {
+    return this.updateRound(v, { trashed: true });
   }
 
   async addItem(roundHash: ActionHashB64, title: string, description: string): Promise<void> {

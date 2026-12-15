@@ -52,6 +52,7 @@
           stage: 'collect',
           members_add_items: membersAddItems,
           members_add_frames: membersAddFrames,
+          trashed: false,
         },
         draft.items,
         draft.frames,

@@ -1,26 +1,15 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
   import type { ActionHashB64 } from '@holochain/client';
   import { getStore } from '../contexts';
-  import { emptyRoundsText, roundProgress, roundSummary } from '../round-summary';
+  import { emptyRoundsText, listedRounds, roundProgress, roundSummary } from '../round-summary';
 
   let { onopen, onnew }: { onopen: (roundHash: ActionHashB64) => void; onnew: () => void } = $props();
 
   const store = getStore();
 
-  // The list needs each round's items and scores. `store.rounds` is replaced on
-  // every sync (a signal or the 15-second timer), so each sync of the list
-  // fetches every round again.
-  $effect(() => {
-    const hashes = store.rounds.map((r) => r.originalHash);
-    untrack(() => {
-      for (const hash of hashes)
-        store.syncRound(hash).catch((e) => console.warn('whatsnext: could not fetch a round', e));
-    });
-  });
-
+  // The store's sync loop fetches the items and scores of each listed round.
   const rows = $derived(
-    store.rounds.map((r) => {
+    listedRounds(store.rounds).map((r) => {
       const p = roundProgress(r.entry, store.roundData(r.originalHash), store.myPubKeyB64, store.participants);
       return { hash: r.originalHash, title: r.entry.title, items: p.items, ...roundSummary(r.entry, p) };
     }),

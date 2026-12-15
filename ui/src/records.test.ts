@@ -69,6 +69,7 @@ describe('toVersioned', () => {
       stage: 'score',
       members_add_items: true,
       members_add_frames: false,
+      trashed: false,
     };
     expect(toVersioned<Round>({ original_hash: hash(1), record: record(entry, 2, 20, 1) })).toEqual({
       originalHash: b64(1),

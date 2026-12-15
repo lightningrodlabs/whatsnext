@@ -19,6 +19,8 @@ export interface Round {
   stage: Stage;
   members_add_items: boolean;
   members_add_frames: boolean;
+  /** A removed round. The round list hides it. */
+  trashed: boolean;
 }
 
 export interface Item {

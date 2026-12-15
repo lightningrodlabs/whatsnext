@@ -34,6 +34,7 @@ const round = (partial: Partial<Round> = {}): Round => ({
   stage: 'score',
   members_add_items: true,
   members_add_frames: true,
+  trashed: false,
   ...partial,
 });
 
@@ -226,7 +227,7 @@ describe('WhatsnextStore', () => {
     stop();
   });
 
-  it('start without a round syncs the rounds only', async () => {
+  it('start without a round and with no rounds syncs the rounds only', async () => {
     const fake = fakeClient();
     const store = new WhatsnextStore(fake.asClient, false, peers);
     const stop = store.start();
@@ -258,22 +259,211 @@ describe('WhatsnextStore', () => {
   });
 
   it('a RoundChanged signal for the open round fetches its scores; one for another round does not', async () => {
+    vi.useFakeTimers();
     const fake = fakeClient();
     const store = new WhatsnextStore(fake.asClient, false, peers);
     const stop = store.start(b64(ROUND));
-    await settle();
+    await vi.advanceTimersByTimeAsync(0);
     vi.clearAllMocks();
 
     fake.emit({ type: 'RoundChanged', round: hash(OTHER_ROUND) });
-    await settle();
+    await vi.advanceTimersByTimeAsync(0);
     expect(fake.client.getRounds).toHaveBeenCalledTimes(1);
     expect(fake.client.getScores).not.toHaveBeenCalled();
 
     fake.emit({ type: 'RoundChanged', round: hash(ROUND) });
-    await settle();
+    await vi.advanceTimersByTimeAsync(1000);
     expect(fake.client.getRounds).toHaveBeenCalledTimes(2);
     expect(fake.client.getScores).toHaveBeenCalledTimes(1);
     stop();
+  });
+
+  it('a burst of signals gives one sync at once and one trailing sync a second later', async () => {
+    vi.useFakeTimers();
+    const fake = fakeClient();
+    const store = new WhatsnextStore(fake.asClient, false, peers);
+    const stop = store.start(b64(ROUND));
+    await vi.advanceTimersByTimeAsync(0);
+    vi.clearAllMocks();
+
+    // Thirty people save a score within 300 ms.
+    for (let i = 0; i < 30; i++) {
+      fake.emit({ type: 'RoundChanged', round: hash(ROUND) });
+      await vi.advanceTimersByTimeAsync(10);
+    }
+    expect(fake.client.getRounds).toHaveBeenCalledTimes(1);
+    expect(fake.client.getScores).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(fake.client.getRounds).toHaveBeenCalledTimes(2);
+    expect(fake.client.getScores).toHaveBeenCalledTimes(2);
+
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(fake.client.getRounds).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  it('a signal that arrives while a sync is in flight starts no second sync until the first ends', async () => {
+    vi.useFakeTimers();
+    const fake = fakeClient();
+    let release!: () => void;
+    fake.client.getRounds.mockImplementationOnce(
+      () => new Promise((resolve) => (release = () => resolve([]))),
+    );
+    const store = new WhatsnextStore(fake.asClient, false, peers);
+    const stop = store.start(b64(ROUND));
+    await vi.advanceTimersByTimeAsync(0);
+
+    fake.emit({ type: 'RoundChanged', round: hash(ROUND) });
+    fake.emit({ type: 'RoundsChanged' });
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(fake.client.getRounds).toHaveBeenCalledTimes(1);
+
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fake.client.getRounds).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  it('reads the peers once per sync', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    const fake = fakeClient();
+    fake.data.rounds = [{ original_hash: hash(ROUND), record: record(round(), ROUND) }];
+    const getPeers = vi.fn(peers);
+    const store = new WhatsnextStore(fake.asClient, false, getPeers);
+    const stop = store.start(b64(ROUND));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fake.client.getScores).toHaveBeenCalledTimes(1);
+    expect(getPeers).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(fake.client.getScores).toHaveBeenCalledTimes(2);
+    expect(getPeers).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  it('in the round list, fetches each round that is not trashed', async () => {
+    const fake = fakeClient();
+    fake.data.rounds = [
+      { original_hash: hash(ROUND), record: record(round(), ROUND) },
+      { original_hash: hash(OTHER_ROUND), record: record(round({ trashed: true }), OTHER_ROUND) },
+    ];
+    const getPeers = vi.fn(peers);
+    const store = new WhatsnextStore(fake.asClient, false, getPeers);
+    const stop = store.start();
+    await settle();
+    expect(fake.client.getScores).toHaveBeenCalledTimes(1);
+    expect(fake.client.getScores).toHaveBeenCalledWith({ round_hash: hash(ROUND), known: [] });
+    expect(getPeers).toHaveBeenCalledTimes(1);
+    // The store keeps the trashed round. The list filters it.
+    expect(store.rounds).toHaveLength(2);
+    stop();
+  });
+
+  it('in the round list, the timer fetches a final round once and other rounds each time', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    const fake = fakeClient();
+    fake.data.rounds = [
+      { original_hash: hash(ROUND), record: record(round({ stage: 'final' }), ROUND) },
+      { original_hash: hash(OTHER_ROUND), record: record(round(), OTHER_ROUND) },
+    ];
+    const store = new WhatsnextStore(fake.asClient, false, peers);
+    const stop = store.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fake.client.getScores).toHaveBeenCalledTimes(2);
+
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(fake.client.getScores).toHaveBeenCalledTimes(3);
+    expect(fake.client.getScores).toHaveBeenLastCalledWith({ round_hash: hash(OTHER_ROUND), known: [] });
+
+    // A signal for the final round does not fetch it either.
+    fake.emit({ type: 'RoundChanged', round: hash(ROUND) });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fake.client.getRounds).toHaveBeenCalledTimes(3);
+    expect(fake.client.getScores).toHaveBeenCalledTimes(3);
+    stop();
+  });
+
+  it('in the round list, a RoundChanged signal fetches that round only', async () => {
+    vi.useFakeTimers();
+    const fake = fakeClient();
+    fake.data.rounds = [
+      { original_hash: hash(ROUND), record: record(round(), ROUND) },
+      { original_hash: hash(OTHER_ROUND), record: record(round(), OTHER_ROUND) },
+    ];
+    const store = new WhatsnextStore(fake.asClient, false, peers);
+    const stop = store.start();
+    await vi.advanceTimersByTimeAsync(0);
+    vi.clearAllMocks();
+
+    fake.emit({ type: 'RoundChanged', round: hash(OTHER_ROUND) });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fake.client.getScores).toHaveBeenCalledTimes(1);
+    expect(fake.client.getScores).toHaveBeenCalledWith({ round_hash: hash(OTHER_ROUND), known: [] });
+    stop();
+  });
+
+  it('a failed fetch of one round in the list does not stop the fetch of the next', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fake = fakeClient();
+    fake.data.rounds = [
+      { original_hash: hash(ROUND), record: record(round(), ROUND) },
+      { original_hash: hash(OTHER_ROUND), record: record(round(), OTHER_ROUND) },
+    ];
+    fake.client.getItems.mockRejectedValueOnce(new Error('conductor busy'));
+    const store = new WhatsnextStore(fake.asClient, false, peers);
+    const stop = store.start();
+    await settle();
+    expect(fake.client.getItems).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it('skips a score and an allocation that do not decode, warns, and keeps the rest', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fake = fakeClient();
+    const noEntry = { ...scoreRecord(12), entry: { NotApplicable: null } } as unknown as HcRecord;
+    // A round record where a score is expected: it has no item hash.
+    const wrongType = record(round(), 13);
+    fake.data.scores = [scoreRecord(10), noEntry, wrongType, scoreRecord(11, BOB)];
+    fake.data.allocations = [record({ round_hash: hash(ROUND) }, 21), allocationRecord(20)];
+    fake.client.getItems.mockResolvedValueOnce([
+      { original_hash: hash(ITEM), record: noEntry },
+      { original_hash: hash(ITEM + 100), record: record({ round_hash: hash(ROUND), title: 'Docs', description: '', trashed: false }, 30) },
+    ] as never);
+    const store = new WhatsnextStore(fake.asClient, false, peers);
+
+    await expect(store.syncRound(b64(ROUND))).resolves.toBeUndefined();
+
+    const data = store.roundData(b64(ROUND));
+    expect(data.scores.map((s) => s.hash).sort()).toEqual([b64(10), b64(11)].sort());
+    expect(data.allocations).toHaveLength(1);
+    expect(data.items.map((i) => i.entry.title)).toEqual(['Docs']);
+    expect(warn).toHaveBeenCalledTimes(4);
+
+    // A skipped record is not asked for again.
+    fake.data.scores = [];
+    await store.syncRound(b64(ROUND));
+    expect(fake.client.getScores).toHaveBeenLastCalledWith({
+      round_hash: hash(ROUND),
+      known: [hash(10), hash(12), hash(13), hash(11)],
+    });
+  });
+
+  it('skips a round that does not decode and keeps the other rounds', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fake = fakeClient();
+    const noEntry = { ...record(round(), OTHER_ROUND), entry: { NotApplicable: null } } as unknown as HcRecord;
+    fake.data.rounds = [
+      { original_hash: hash(OTHER_ROUND), record: noEntry },
+      { original_hash: hash(ROUND), record: record(round(), ROUND) },
+    ];
+    const store = new WhatsnextStore(fake.asClient, false, peers);
+    await store.syncRounds();
+    expect(store.rounds.map((r) => r.originalHash)).toEqual([b64(ROUND)]);
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 
   it('a RoundsChanged signal fetches the rounds only', async () => {
@@ -369,6 +559,20 @@ describe('WhatsnextStore', () => {
       type: 'RoundChanged',
       round: hash(ROUND),
     });
+  });
+
+  it('removeRound updates the round with trashed true and keeps its other fields', async () => {
+    const fake = fakeClient();
+    fake.data.rounds = [{ original_hash: hash(ROUND), record: record(round({ title: 'Old' }), 9) }];
+    const store = new WhatsnextStore(fake.asClient, true, peers);
+    await store.syncRounds();
+    await store.removeRound(store.rounds[0]);
+    expect(fake.client.updateRound).toHaveBeenCalledWith({
+      original_hash: hash(ROUND),
+      previous_hash: hash(9),
+      entry: round({ title: 'Old', trashed: true }),
+    });
+    expect(fake.client.notifyPeers).toHaveBeenCalledWith([hash(BOB)], { type: 'RoundChanged', round: hash(ROUND) });
   });
 
   it('updateItem sends the latest hash as previous_hash and notifies with the round of the item', async () => {

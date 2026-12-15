@@ -8,6 +8,7 @@ const round = (stage: Stage, membersAddItems = true, membersAddFrames = false): 
   stage,
   members_add_items: membersAddItems,
   members_add_frames: membersAddFrames,
+  trashed: false,
 });
 
 const progress = (stage: Stage, changes: Partial<Progress> = {}): Progress => ({
@@ -83,13 +84,13 @@ describe('processView', () => {
     expect(v.nextQuestion).toBe('3 cells split, 5 mixed, 32 aligned. Start the re-score?');
   });
 
-  it('counts re-scorers and changes in rescore', () => {
+  it('counts re-scorers, point splits and changes in rescore', () => {
     const v = processView(round('rescore'), progress('rescore', { scorers: 5 }), true);
     expect(v.label).toBe('Step 4 of 5: Re-score');
-    expect(v.groupLine).toBe('5 of 20 people re-scored. 4 scores changed');
+    expect(v.groupLine).toBe('5 of 20 people re-scored. 9 split their points. 4 scores changed');
     expect(v.bar).toBe(0.25);
     expect(v.personalLine).toBe('Change a score only where the discussion moved you');
-    expect(v.nextQuestion).toBe('5 of 20 people re-scored. 4 scores changed. Close the round?');
+    expect(v.nextQuestion).toBe('5 of 20 people re-scored. 9 split their points. 4 scores changed. Close the round?');
   });
 
   it('counts cells in final with no personal line', () => {

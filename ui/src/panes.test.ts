@@ -23,6 +23,7 @@ const round = (stage: Stage, members_add_items: boolean, members_add_frames: boo
   stage,
   members_add_items,
   members_add_frames,
+  trashed: false,
 });
 
 function s(author: string, item: string, frame: string, value: number, pass: 1 | 2 = 1, reason = ''): ScoreRec {

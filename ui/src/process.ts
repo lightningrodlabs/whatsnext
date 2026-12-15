@@ -48,7 +48,7 @@ function groupLine(stage: Stage, p: Progress): string {
     case 'score':
       return `${p.scorers} of ${p.participants} people scored. ${p.allocators} split their points`;
     case 'rescore':
-      return `${p.scorers} of ${p.participants} people re-scored. ${p.changed} scores changed`;
+      return `${p.scorers} of ${p.participants} people re-scored. ${p.allocators} split their points. ${p.changed} scores changed`;
     case 'reveal':
     case 'final':
       return cellsLine(p);
