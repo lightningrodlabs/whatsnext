@@ -50,6 +50,7 @@ export const sampleRound = (partial: Record<string, unknown> = {}) => ({
   stage: 'collect',
   members_add_items: true,
   members_add_frames: false,
+  trashed: false,
   ...partial,
 });
 

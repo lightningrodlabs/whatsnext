@@ -1,6 +1,7 @@
 import { assert, expect, test } from 'vitest';
 import { dhtSync, runScenario, type PlayerApp } from '@holochain-open-dev/tryorama';
 import { ActionHash, Record as HcRecord } from '@holochain/client';
+import { decodeEntry } from '@holochain-open-dev/utils';
 import { appSource, call, sampleFrame, sampleItem, sampleRound, whatsnextCell } from '../common.js';
 
 const hashOf = (record: HcRecord) => record.signed_action.hashed.hash;
@@ -85,6 +86,7 @@ test('a pass-1 score created after the round moved to reveal is still stored', a
     ).resolves.toBeDefined();
     const scores = await call<HcRecord[]>(bob, 'get_scores', { round_hash: ids.round_hash, known: [] });
     assert.equal(scores.length, 1);
+    assert.equal(decodeEntry<{ pass: number }>(scores[0])!.pass, 1);
   });
 });
 

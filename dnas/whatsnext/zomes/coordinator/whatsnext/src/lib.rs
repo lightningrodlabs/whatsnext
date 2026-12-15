@@ -19,8 +19,3 @@ pub fn init(_: ()) -> ExternResult<InitCallbackResult> {
     ))?;
     Ok(InitCallbackResult::Pass)
 }
-
-#[hdk_extern]
-pub fn ping(_: ()) -> ExternResult<String> {
-    Ok("pong".to_string())
-}

@@ -24,6 +24,7 @@ pub fn update_round(input: UpdateInput<Round>) -> ExternResult<Record> {
     get_created(hash)
 }
 
+/// Every Round, trashed ones included.
 #[hdk_extern]
 pub fn get_rounds(_: ()) -> ExternResult<Vec<Versioned>> {
     versioned_from_links(

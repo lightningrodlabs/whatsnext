@@ -42,7 +42,7 @@ test("the UI's record converters decode what the conductor returns", async () =>
       originalHash: b64(round_hash),
       latestHash: b64(round_hash),
       author: aliceKey,
-      entry: { title: 'Q1 features', stage: 'score', members_add_items: true, members_add_frames: false },
+      entry: { title: 'Q1 features', stage: 'score', members_add_items: true, members_add_frames: false, trashed: false },
     });
 
     const items = (await call<VersionedRecord[]>(alice, 'get_items', round_hash)).map((v) => toVersioned<Item>(v));

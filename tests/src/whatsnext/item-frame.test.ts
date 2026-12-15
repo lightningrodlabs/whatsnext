@@ -86,3 +86,44 @@ test('a frame with an empty question is rejected', async () => {
     ).rejects.toThrow(/Frame question must not be empty/);
   });
 });
+
+// The coordinator links a new record to its own `round_hash`, so no extern can make a
+// `RoundTo*` link with a wrong target. The `Updates` link takes `original_hash` from the
+// caller, which is the one route to a wrong link. The other link rules have Rust unit
+// tests in the integrity zome (`link.rs`).
+test('an Updates link from a record of another type is rejected', async () => {
+  await runScenario(async scenario => {
+    const [alice] = await scenario.addPlayersWithApps([appSource]);
+
+    const round = await call<HcRecord>(alice, 'create_round', sampleRound());
+    const round_hash = round.signed_action.hashed.hash;
+    const item = await call<HcRecord>(alice, 'create_item', sampleItem(round_hash));
+    const frame = await call<HcRecord>(alice, 'create_frame', sampleFrame(round_hash));
+    const item_hash = item.signed_action.hashed.hash;
+
+    // A valid update of the item, linked from the frame.
+    await expect(
+      call(alice, 'update_item', {
+        original_hash: frame.signed_action.hashed.hash,
+        previous_hash: item_hash,
+        entry: sampleItem(round_hash, { title: 'Renamed' }),
+      }),
+    ).rejects.toThrow(/An Updates link must join two records of the same entry type/);
+    // The same, linked from the round.
+    await expect(
+      call(alice, 'update_item', {
+        original_hash: round_hash,
+        previous_hash: item_hash,
+        entry: sampleItem(round_hash, { title: 'Renamed' }),
+      }),
+    ).rejects.toThrow(/An Updates link must join two records of the same entry type/);
+
+    // The rejected calls stored nothing: the frame and the item are as created.
+    const frames = await call<Versioned[]>(alice, 'get_frames', round_hash);
+    assert.equal(frameOf(frames[0]).name, 'Families');
+    const items = await call<Versioned[]>(alice, 'get_items', round_hash);
+    assert.equal(itemOf(items[0]).title, 'Offline invites');
+    const rounds = await call<Versioned[]>(alice, 'get_rounds', null);
+    assert.equal(decodeEntry<{ title: string }>(rounds[0].record)!.title, 'Q1 features');
+  });
+});

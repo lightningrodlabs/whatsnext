@@ -18,6 +18,8 @@ pub struct Round {
     pub stage: Stage,
     pub members_add_items: bool,
     pub members_add_frames: bool,
+    /// A removed round. The round list hides it. It stays on the DHT.
+    pub trashed: bool,
 }
 
 pub fn validate_create_round(round: Round) -> ExternResult<ValidateCallbackResult> {

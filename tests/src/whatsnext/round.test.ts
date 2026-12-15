@@ -9,13 +9,6 @@ type Versioned = { original_hash: ActionHash; record: HcRecord };
 
 const roundOf = (v: Versioned) => decodeEntry<Round>(v.record)!;
 
-test('ping', async () => {
-  await runScenario(async scenario => {
-    const [alice] = await scenario.addPlayersWithApps([appSource]);
-    assert.equal(await call<string>(alice, 'ping', null), 'pong');
-  });
-});
-
 test('create and list a round', async () => {
   await runScenario(async scenario => {
     const [alice, bob] = await scenario.addPlayersWithApps([appSource, appSource]);
@@ -99,5 +92,33 @@ test('a title of only spaces is rejected', async () => {
     await expect(call(alice, 'create_round', sampleRound({ title: '   ' }))).rejects.toThrow(
       /Round title must not be empty/,
     );
+  });
+});
+
+test('removing a round keeps it in the list with trashed true', async () => {
+  await runScenario(async scenario => {
+    const [alice] = await scenario.addPlayersWithApps([appSource]);
+
+    const created = await call<HcRecord>(alice, 'create_round', sampleRound());
+    const original_hash = created.signed_action.hashed.hash;
+    await call<HcRecord>(alice, 'update_round', {
+      original_hash,
+      previous_hash: original_hash,
+      entry: sampleRound({ title: 'Q1 again', trashed: true }),
+    });
+
+    const rounds = await call<Versioned[]>(alice, 'get_rounds', null);
+    assert.equal(rounds.length, 1);
+    assert.deepEqual(rounds[0].original_hash, original_hash);
+    assert.equal(roundOf(rounds[0]).trashed, true);
+    assert.equal(roundOf(rounds[0]).title, 'Q1 again');
+  });
+});
+
+test('a round without the trashed field is rejected', async () => {
+  await runScenario(async scenario => {
+    const [alice] = await scenario.addPlayersWithApps([appSource]);
+    const { trashed: _trashed, ...old } = sampleRound();
+    await expect(call(alice, 'create_round', old)).rejects.toThrow(/Deserialize/);
   });
 });
