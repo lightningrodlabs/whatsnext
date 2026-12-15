@@ -1,19 +1,12 @@
 #!/usr/bin/env node
 /**
- * Shrink every zome wasm with `wasm-opt -Oz`, in place.
+ * Shrink every zome wasm with `wasm-opt -Oz`, in place, and print the size
+ * of each zome before and after.
  *
- * Integrity zomes are optimised too, and that is deliberate. A DNA's hash is
- * derived from its integrity zomes, so this build produces a different hash
- * from a plain `npm run build:happ` — a different network. That separation is
- * the point:
- *
- *   - The DNA built by `npm run build:happ:release` is the one to release.
- *     Everyone installing whatsnext from a release joins that network.
- *   - A local `build:happ` build is for development only, and must NOT land
- *     on the release network.
- *
- * So the hash divergence is a feature, not a cost to be engineered around.
- * Anything intended to reach real users has to come from a release artifact.
+ * The script also shrinks the integrity zomes. The DNA hash comes from the
+ * integrity zomes, so a DNA built with this script has a different hash from
+ * a DNA built by plain `npm run build:happ`. Agents on the two builds do not
+ * join the same network.
  *
  * Which zomes exist is read from the DNA manifest rather than guessed from
  * file names, so a zome added later is covered automatically.
@@ -70,6 +63,5 @@ console.log(
 );
 console.log(
   '\n  Integrity zomes were optimised, so this DNA hash differs from a plain\n' +
-    '  build:happ. That is intended: the release DNA is the canonical network,\n' +
-    '  and local dev builds deliberately do not join it.',
+    '  build:happ. Agents on the two builds do not join the same network.',
 );
