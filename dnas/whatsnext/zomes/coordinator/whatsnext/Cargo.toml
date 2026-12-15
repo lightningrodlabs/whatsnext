@@ -1,0 +1,14 @@
+[package]
+name = "whatsnext"
+version = "0.0.1"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+name = "whatsnext"
+
+[dependencies]
+hdk = { workspace = true }
+holochain_serialized_bytes = { workspace = true }
+serde = { workspace = true }
+whatsnext_integrity = { workspace = true }

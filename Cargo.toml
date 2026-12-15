@@ -1,0 +1,21 @@
+[profile.dev]
+opt-level = "z"
+
+[profile.release]
+opt-level = "z"
+
+[workspace]
+members = ["dnas/*/zomes/coordinator/*", "dnas/*/zomes/integrity/*"]
+resolver = "2"
+
+[workspace.dependencies]
+hdi = { version = "=0.8.1" }
+hdk = { version = "=0.7.1" }
+holochain_serialized_bytes = "=0.0.57"
+serde = "1"
+
+[workspace.dependencies.whatsnext]
+path = "dnas/whatsnext/zomes/coordinator/whatsnext"
+
+[workspace.dependencies.whatsnext_integrity]
+path = "dnas/whatsnext/zomes/integrity/whatsnext"

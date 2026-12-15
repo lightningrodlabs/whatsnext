@@ -1,0 +1,18 @@
+---
+manifest_version: "0"
+name: whatsnext
+integrity:
+  network_seed: ~
+  properties: ~
+  zomes:
+    - name: whatsnext_integrity
+      hash: ~
+      path: "../../../target/wasm32-unknown-unknown/release/whatsnext_integrity.wasm"
+      dependencies: ~
+coordinator:
+  zomes:
+    - name: whatsnext
+      hash: ~
+      path: "../../../target/wasm32-unknown-unknown/release/whatsnext.wasm"
+      dependencies:
+        - name: whatsnext_integrity
