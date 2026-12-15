@@ -22,6 +22,8 @@ jobs:
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: 1
       - run: npm run verify
+      # The production bundle must build: a type check does not catch a bad import or asset.
+      - run: npm run build -w ui
 
   # Conductor-level DNA tests. Needs the nix devshell for cargo, `hc`, and a
   # real conductor binary; the holochain-ci cachix cache keeps this in minutes.
