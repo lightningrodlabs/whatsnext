@@ -193,10 +193,54 @@ describe('WhatsnextStore', () => {
     expect(store.roundData(b64(ROUND))).toEqual({ items: [], frames: [], scores: [], allocations: [] });
   });
 
+  it('start syncs at once: the rounds, and the open round when one is given', async () => {
+    const fake = fakeClient();
+    const store = new WhatsnextStore(fake.asClient, false, peers);
+    const stop = store.start(b64(ROUND));
+    await settle();
+    expect(fake.client.getRounds).toHaveBeenCalledTimes(1);
+    expect(fake.client.getScores).toHaveBeenCalledTimes(1);
+    expect(fake.client.getScores).toHaveBeenCalledWith({ round_hash: hash(ROUND), known: [] });
+    stop();
+  });
+
+  it('start without a round syncs the rounds only', async () => {
+    const fake = fakeClient();
+    const store = new WhatsnextStore(fake.asClient, false, peers);
+    const stop = store.start();
+    await settle();
+    expect(fake.client.getRounds).toHaveBeenCalledTimes(1);
+    expect(fake.client.getScores).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it('a failed first sync is logged and does not stop the listener or the timer', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fake = fakeClient();
+    fake.client.getRounds.mockRejectedValueOnce(new Error('conductor busy'));
+    const store = new WhatsnextStore(fake.asClient, false, peers);
+    const stop = store.start(b64(ROUND));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(fake.client.getRounds).toHaveBeenCalledTimes(1);
+
+    fake.emit({ type: 'RoundsChanged' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fake.client.getRounds).toHaveBeenCalledTimes(2);
+
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(fake.client.getRounds).toHaveBeenCalledTimes(3);
+    stop();
+  });
+
   it('a RoundChanged signal for the open round fetches its scores; one for another round does not', async () => {
     const fake = fakeClient();
     const store = new WhatsnextStore(fake.asClient, false, peers);
     const stop = store.start(b64(ROUND));
+    await settle();
+    vi.clearAllMocks();
 
     fake.emit({ type: 'RoundChanged', round: hash(OTHER_ROUND) });
     await settle();
@@ -215,6 +259,8 @@ describe('WhatsnextStore', () => {
     fake.data.rounds = [{ original_hash: hash(ROUND), record: record(round(), ROUND) }];
     const store = new WhatsnextStore(fake.asClient, false, peers);
     const stop = store.start(b64(ROUND));
+    await settle();
+    vi.clearAllMocks();
     fake.emit({ type: 'RoundsChanged' });
     await settle();
     expect(store.rounds.map((r) => r.originalHash)).toEqual([b64(ROUND)]);
@@ -241,20 +287,21 @@ describe('WhatsnextStore', () => {
     const store = new WhatsnextStore(fake.asClient, false, peers);
     const stop = store.start(b64(ROUND));
 
+    // The first sync runs at once; the counts below include it.
     await vi.advanceTimersByTimeAsync(14_999);
-    expect(fake.client.getRounds).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1);
     expect(fake.client.getRounds).toHaveBeenCalledTimes(1);
-    expect(fake.client.getScores).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fake.client.getRounds).toHaveBeenCalledTimes(2);
+    expect(fake.client.getScores).toHaveBeenCalledTimes(2);
 
     visibility.mockReturnValue('hidden');
     await vi.advanceTimersByTimeAsync(15_000);
-    expect(fake.client.getRounds).toHaveBeenCalledTimes(1);
+    expect(fake.client.getRounds).toHaveBeenCalledTimes(2);
 
     visibility.mockReturnValue('visible');
     stop();
     await vi.advanceTimersByTimeAsync(15_000);
-    expect(fake.client.getRounds).toHaveBeenCalledTimes(1);
+    expect(fake.client.getRounds).toHaveBeenCalledTimes(2);
     expect(fake.unsubscribe).toHaveBeenCalledTimes(1);
   });
 

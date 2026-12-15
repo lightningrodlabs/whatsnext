@@ -100,7 +100,7 @@ export class WhatsnextStore {
   }
 
   /**
-   * Listens for peer signals and refetches every 15 seconds while the document is visible.
+   * Syncs at once, then on each peer signal and every 15 seconds while the document is visible.
    * `roundHash` is the round that is open, if any. Returns the stop function.
    */
   start(roundHash?: ActionHashB64): () => void {
@@ -118,6 +118,7 @@ export class WhatsnextStore {
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') void sync(true);
     }, REFETCH_INTERVAL_MS);
+    void sync(true);
     return () => {
       unsubscribe();
       clearInterval(timer);
