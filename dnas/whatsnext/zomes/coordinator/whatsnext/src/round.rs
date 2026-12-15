@@ -1,15 +1,9 @@
 use hdk::prelude::*;
 use whatsnext_integrity::*;
 
-use crate::utils::{versioned_from_links, UpdateInput, Versioned};
+use crate::utils::{get_created, versioned_from_links, UpdateInput, Versioned};
 
 const ALL_ROUNDS: &str = "all_rounds";
-
-fn get_created(hash: ActionHash) -> ExternResult<Record> {
-    get(hash, GetOptions::local())?.ok_or(wasm_error!(WasmErrorInner::Guest(
-        "Could not find the record just created".to_string()
-    )))
-}
 
 #[hdk_extern]
 pub fn create_round(round: Round) -> ExternResult<Record> {

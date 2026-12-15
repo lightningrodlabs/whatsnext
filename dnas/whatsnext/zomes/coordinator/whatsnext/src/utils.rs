@@ -20,6 +20,13 @@ pub struct GetNewInput {
     pub known: Vec<ActionHash>,
 }
 
+/// The record an extern just created, read back from the local source chain.
+pub fn get_created(hash: ActionHash) -> ExternResult<Record> {
+    get(hash, GetOptions::local())?.ok_or(wasm_error!(WasmErrorInner::Guest(
+        "Could not find the record just created".to_string()
+    )))
+}
+
 fn link_targets(base: impl Into<AnyLinkableHash>, link_type: LinkTypes) -> ExternResult<Vec<Link>> {
     get_links(LinkQuery::try_new(base, link_type)?, GetStrategy::Local)
 }

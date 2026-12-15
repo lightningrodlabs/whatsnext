@@ -1,5 +1,5 @@
 import { PlayerApp } from '@holochain-open-dev/tryorama';
-import { AppBundleSource, SignalType } from '@holochain/client';
+import { ActionHash, AppBundleSource, SignalType } from '@holochain/client';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -50,5 +50,22 @@ export const sampleRound = (partial: Record<string, unknown> = {}) => ({
   stage: 'collect',
   members_add_items: true,
   members_add_frames: false,
+  ...partial,
+});
+
+export const sampleItem = (round_hash: ActionHash, partial: Record<string, unknown> = {}) => ({
+  round_hash,
+  title: 'Offline invites',
+  description: '',
+  trashed: false,
+  ...partial,
+});
+
+export const sampleFrame = (round_hash: ActionHash, partial: Record<string, unknown> = {}) => ({
+  round_hash,
+  group: 'Users',
+  name: 'Families',
+  question: 'How much does this matter for families?',
+  trashed: false,
   ...partial,
 });
