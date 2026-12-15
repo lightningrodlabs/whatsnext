@@ -7,12 +7,10 @@
  * from a plain `npm run build:happ` — a different network. That separation is
  * the point:
  *
- *   - The DNA built by `npm run build:happ:release` and frozen as the
- *     `happ-v<dnaVersion>` release is the canonical one (see RELEASE.md).
+ *   - The DNA built by `npm run build:happ:release` is the one to release.
  *     Everyone installing whatsnext from a release joins that network.
- *   - A local `build:happ` / `applet-dev` build is for development only, and
- *     must NOT land on the canonical network. Half-finished work has no
- *     business gossiping into a community's archive.
+ *   - A local `build:happ` build is for development only, and must NOT land
+ *     on the release network.
  *
  * So the hash divergence is a feature, not a cost to be engineered around.
  * Anything intended to reach real users has to come from a release artifact.

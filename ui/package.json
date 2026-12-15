@@ -17,7 +17,7 @@
     "@holochain-open-dev/profiles": "^0.702.0",
     "@holochain/client": "^0.21.1",
     "@shoelace-style/shoelace": "^2.20.1",
-    "@theweave/api": "^0.7.0-rc.6"
+    "@theweave/api": "^0.7.0-rc.7"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^4.0.4",

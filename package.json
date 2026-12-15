@@ -10,8 +10,6 @@
     "build:happ": "npm run build:zomes && hc app pack workdir --recursive",
     "optimize:zomes": "node ./scripts/wasm-opt-zomes.mjs",
     "build:happ:release": "npm run build:zomes && npm run optimize:zomes && hc app pack workdir --recursive",
-    "release:happ": "bash scripts/release-happ.sh",
-    "release:webhapp": "APP_VER=$(node -p \"require('./ui/package.json').version\") && git tag v$APP_VER && git push origin v$APP_VER",
     "weave-hash": "node scripts/weave-hash.mjs",
     "test": "npm run build:happ && npm t -w tests",
     "verify": "npm run test -w ui && npm run typecheck -w ui",
@@ -26,7 +24,7 @@
   },
   "devDependencies": {
     "@holochain/hc-spin": "^0.700.1-rc.0",
-    "@theweave/cli": "^0.16.0-rc.13",
+    "@theweave/cli": "^0.16.0-rc.14",
     "concurrently": "^6.2.1",
     "js-yaml": "^4.1.0",
     "rimraf": "^3.0.2"
