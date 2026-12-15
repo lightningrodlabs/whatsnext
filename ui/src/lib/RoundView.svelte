@@ -8,6 +8,7 @@
   import ProcessBar from './ProcessBar.svelte';
   import CollectPane from './CollectPane.svelte';
   import ScorePane from './ScorePane.svelte';
+  import ResultsPane from './ResultsPane.svelte';
 
   let { roundHash }: { roundHash: ActionHashB64 } = $props();
 
@@ -73,8 +74,15 @@
         allocations={data.allocations}
       />
     </sl-tab-panel>
-    <!-- Task 11 fills the Results tab. -->
-    <sl-tab-panel name="results"></sl-tab-panel>
+    <sl-tab-panel name="results">
+      <ResultsPane
+        stage={round.entry.stage}
+        items={data.items}
+        frames={data.frames}
+        scores={data.scores}
+        allocations={data.allocations}
+      />
+    </sl-tab-panel>
   </sl-tab-group>
 {:else}
   <p>Loading the round…</p>
